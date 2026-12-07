@@ -1,6 +1,6 @@
 // Shared building blocks.
 import { motion, type HTMLMotionProps } from "motion/react";
-import { useMemo, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { renderRich } from "./render";
 
 export const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
@@ -30,6 +30,20 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
     <button className={`toggle ${on ? "on" : ""}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
       <motion.span layout transition={spring} className="knob" />
     </button>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  const id = useId(); // each control needs its own sliding pill
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => onChange(v)}>
+          {value === v && <motion.span layoutId={id} className="seg-pill" transition={spring} />}
+          <span>{text}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

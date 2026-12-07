@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, MotionGlobalConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { canGenerate, errorText, makeCards } from "./ai";
 import { toCards } from "./cards";
@@ -39,6 +39,21 @@ export default function App() {
   const [lect, setLect] = useState<LectureState>({ dir: null, access: "none", files: [], processed: new Set(), busy: null });
   const [gen, setGen] = useState<GenState>(GEN0);
   const loaded = useRef(false);
+  // Last ratings of this session, so a mis-click can be taken back.
+  const [undo, setUndo] = useState<{ id: string; srs: CardData["srs"]; at: number }[]>([]);
+
+  const { theme, mode, textSize, serif, animations } = settings;
+  useEffect(() => {
+    const light = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => Object.assign(document.documentElement.dataset, {
+      theme, size: textSize, serif: serif ? "on" : "off", motion: animations ? "on" : "off",
+      mode: mode === "system" ? (light.matches ? "light" : "dark") : mode,
+    });
+    MotionGlobalConfig.skipAnimations = !animations; // reducedMotion alone still animates opacity and height
+    apply();
+    light.addEventListener("change", apply);
+    return () => light.removeEventListener("change", apply);
+  }, [theme, mode, textSize, serif, animations]);
 
   // Load once; first run gets the starter decks.
   useEffect(() => {
@@ -65,10 +80,19 @@ export default function App() {
   const onRate = useCallback(
     (c: CardData, g: Grade) => {
       setCards((cs) => cs!.map((x) => (x.id === c.id ? rate(x, g, settings.retention) : x)));
-      setLogs((ls) => [...ls, { cardId: c.id, rating: g, at: Date.now(), wasNew: c.srs.state === 0 }]);
+      const at = Date.now();
+      setLogs((ls) => [...ls, { cardId: c.id, rating: g, at, wasNew: c.srs.state === 0 }]);
+      setUndo((u) => [...u.slice(-49), { id: c.id, srs: c.srs, at }]);
     },
     [settings.retention],
   );
+  const onUndo = () => {
+    const last = undo[undo.length - 1];
+    if (!last) return;
+    setCards((cs) => cs!.map((x) => (x.id === last.id ? { ...x, srs: last.srs } : x)));
+    setLogs((ls) => ls.filter((l) => !(l.cardId === last.id && l.at === last.at)));
+    setUndo((u) => u.slice(0, -1));
+  };
 
   // ---- lecture folder ----
   const rescan = useCallback(async (ask = false) => {
@@ -146,6 +170,7 @@ export default function App() {
   const newLectures = lect.files.filter((f) => !lect.processed.has(f.key)).length;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app">
       <header className="top">
         <div className="brand"><Logo size={22} /><span>Recall</span></div>
@@ -166,13 +191,13 @@ export default function App() {
         <motion.main
           key={tab}
           className="page"
-          initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
-          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
         >
-          {tab === "review" && <Review cards={cards} logs={logs} settings={settings} onRate={onRate} onAdd={(c) => { addCards(c); setToast(`Added ${c.length} card${c.length === 1 ? "" : "s"}`); }} />}
-          {tab === "library" && <Library cards={cards} settings={settings} onUpdate={updateCard} onDelete={deleteCard} onAdd={addCards} />}
+          {tab === "review" && <Review cards={cards} logs={logs} settings={settings} onRate={onRate} onUndo={undo.length ? onUndo : undefined} onAdd={(c) => { addCards(c); setToast(`Added ${c.length} card${c.length === 1 ? "" : "s"}`); }} />}
+          {tab === "library" && <Library cards={cards} logs={logs} onUpdate={updateCard} onDelete={deleteCard} onAdd={addCards} />}
           {tab === "create" && (
             <Create
               settings={settings}
@@ -193,8 +218,13 @@ export default function App() {
               setSettings={setSettings}
               cards={cards}
               logs={logs}
-              onImport={(c, l) => { setCards(c); setLogs(l); setToast(`Imported ${c.length} cards`); }}
-              onAddStarter={() => { addCards(SEED.flatMap((d) => toCards(d.deck, [d]))); setToast("Starter decks added"); }}
+              onImport={(c, l) => { setCards(c); setLogs(l); setUndo([]); setToast(`Imported ${c.length} cards`); }}
+              onAddStarter={() => {
+                const have = new Set(cards.map((c) => `${c.deck}/${c.title}`));
+                const missing = SEED.filter((d) => !have.has(`${d.deck}/${d.title}`));
+                addCards(missing.flatMap((d) => toCards(d.deck, [d])));
+                setToast(missing.length ? `Added ${missing.length} starter card${missing.length === 1 ? "" : "s"}` : "You already have all the starter cards");
+              }}
             />
           )}
         </motion.main>
@@ -208,5 +238,6 @@ export default function App() {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

@@ -7,12 +7,13 @@ const base = ({ size = 20, ...p }: P) => ({
   strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true, ...p,
 });
 
+/** Chamfered "R" monogram. Same path in index.html (favicon) and build/icon.svg (app icon). */
 export const Logo = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M4 18c2.5-8 13.5-8 16 0" />
-    <circle cx="12" cy="7.5" r="2.2" fill="currentColor" stroke="none" />
+  <svg {...base(p)} fill="currentColor" stroke="none">
+    <path fillRule="evenodd" d="M4 3h11l5 5v3.5L16.8 14.5 21 21h-5.6l-3.7-6H9v6H4zM9 7.5v3h5.2l.8-.8V8.3l-.8-.8z" />
   </svg>
 );
+export const IUndo = (p: P) => <svg {...base(p)}><path d="M9 5 4.5 9.5 9 14M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-4" /></svg>;
 export const IReview = (p: P) => (
   <svg {...base(p)}>
     <rect x="7" y="3.5" width="12" height="15" rx="2.5" opacity=".45" />

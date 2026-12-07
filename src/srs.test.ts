@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildQueue, newSrs, rate, Rating } from "./srs";
+import { activity, buildQueue, newSrs, rate, Rating } from "./srs";
 import type { CardData, ReviewLog } from "./types";
 
 const mk = (id: string, created = 0): CardData => ({
@@ -38,5 +38,18 @@ describe("srs", () => {
   it("skips suspended cards", () => {
     const cards = [{ ...mk("a"), suspended: true }, mk("b")];
     expect(buildQueue(cards, [], 10).queue.map((c) => c.id)).toEqual(["b"]);
+  });
+});
+
+describe("activity", () => {
+  const now = new Date(2026, 11, 7, 9);
+  const on = (daysAgo: number): ReviewLog => ({ cardId: "a", rating: 3, at: +new Date(2026, 11, 7 - daysAgo, 12), wasNew: false });
+
+  it("counts reviews per day and keeps the streak alive until today ends", () => {
+    const a = activity([on(1), on(2), on(2), on(4)], 5, now);
+    expect(a.counts).toEqual([1, 0, 2, 1, 0]);
+    expect(a.streak).toBe(2);
+    expect(activity([on(0), on(1)], 5, now).streak).toBe(2);
+    expect(activity([on(2)], 5, now).streak).toBe(0);
   });
 });

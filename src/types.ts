@@ -35,12 +35,20 @@ export interface ReviewLog {
 
 export type Model = "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
 
+export const THEMES = ["red", "orange", "yellow", "green", "blue", "indigo", "violet"] as const;
+
 export interface Settings {
   apiKey: string;
   model: Model;
   retention: number;
   newPerDay: number;
   autoGenerate: boolean;
+  theme: (typeof THEMES)[number];
+  mode: "dark" | "light" | "system";
+  textSize: "s" | "m" | "l";
+  serif: boolean;
+  animations: boolean;
+  hints: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,4 +57,10 @@ export const DEFAULT_SETTINGS: Settings = {
   retention: 0.9,
   newPerDay: 20,
   autoGenerate: false,
+  theme: "blue",
+  mode: "dark",
+  textSize: "m",
+  serif: false,
+  animations: true,
+  hints: true,
 };

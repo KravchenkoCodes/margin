@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { desktop } from "../ai";
+import { readBackup } from "../cards";
 import { IDownload, IPlus, IUpload } from "../icons";
-import type { CardData, Model, ReviewLog, Settings } from "../types";
-import { Button, Toggle } from "../ui";
+import { THEMES, type CardData, type Model, type ReviewLog, type Settings } from "../types";
+import { Button, Segmented, Toggle } from "../ui";
 
 const MODELS: { id: Model; label: string; note: string }[] = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Best card quality. Roughly $0.30-1 per lecture." },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", note: "Good quality, about half the price." },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "Cheapest. More template errors." },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Best. $0.30-1 a lecture." },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", note: "About half the price." },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "Cheapest, more errors." },
 ];
 
 function PlanStatus({ usingKey }: { usingKey: boolean }) {
@@ -17,9 +18,21 @@ function PlanStatus({ usingKey }: { usingKey: boolean }) {
     <p className={`small ${s && !s.ok ? "warn" : "muted"}`}>
       {!s ? "Checking Claude Code…"
         : !s.ok ? s.error
-        : usingKey ? `Claude Code ${s.version} found, but the API key below is used while it is set.`
-        : `Making cards with your Claude plan through Claude Code ${s.version}. Usage counts toward your plan limits.`}
+        : usingKey ? "The API key below is used instead of your plan."
+        : `Using your Claude plan (Claude Code ${s.version}).`}
     </p>
+  );
+}
+
+// Swatch colours mirror the [data-theme] accents in styles.css.
+const SWATCH = { red: "#ff6b6b", orange: "#ff9b42", yellow: "#f7d038", green: "#46d98a", blue: "#6cb6ff", indigo: "#8e95ff", violet: "#c586ff" };
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <span>{label}</span>
+      {children}
+    </div>
   );
 }
 
@@ -43,10 +56,9 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
 
   const importAll = async (f: File) => {
     try {
-      const d = JSON.parse(await f.text());
-      if (!Array.isArray(d.cards)) throw new Error("No cards in this file");
-      onImport(d.cards, Array.isArray(d.logs) ? d.logs : []);
+      const d = readBackup(await f.text());
       setErr(null);
+      if (window.confirm(`Replace your ${cards.length} cards and review history with the ${d.cards.length} cards in this file?`)) onImport(d.cards, d.logs);
     } catch (e) {
       setErr(`Import failed: ${(e as Error).message}`);
     }
@@ -54,6 +66,32 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
 
   return (
     <div className="settings">
+      <section className="panel">
+        <h3>Appearance</h3>
+        <Row label="Theme colour">
+          <div className="swatches" role="radiogroup" aria-label="Theme colour">
+            {THEMES.map((t) => (
+              <button key={t} className="swatch" role="radio" aria-checked={settings.theme === t} aria-label={t} title={t} style={{ "--c": SWATCH[t] } as React.CSSProperties} onClick={() => up({ theme: t })} />
+            ))}
+          </div>
+        </Row>
+        <Row label="Background">
+          <Segmented label="Background" value={settings.mode} onChange={(v) => up({ mode: v })} options={[["dark", "Dark"], ["light", "Light"], ["system", "Match system"]]} />
+        </Row>
+        <Row label="Text size">
+          <Segmented label="Text size" value={settings.textSize} onChange={(v) => up({ textSize: v })} options={[["s", "Small"], ["m", "Medium"], ["l", "Large"]]} />
+        </Row>
+        <Row label="Serif questions">
+          <Toggle label="Serif questions" on={settings.serif} onChange={(v) => up({ serif: v })} />
+        </Row>
+        <Row label="Animations">
+          <Toggle label="Animations" on={settings.animations} onChange={(v) => up({ animations: v })} />
+        </Row>
+        <Row label="Keyboard hints">
+          <Toggle label="Keyboard hints" on={settings.hints} onChange={(v) => up({ hints: v })} />
+        </Row>
+      </section>
+
       <section className="panel">
         <h3>Claude</h3>
         {desktop && <PlanStatus usingKey={!!settings.apiKey} />}
@@ -65,8 +103,8 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
           </div>
           <small className="muted">
             {desktop
-              ? "Optional. Leave empty to use your Claude plan. A key here is billed per use instead."
-              : "Stored only in this browser and sent only to Anthropic. Get one at console.anthropic.com. Without a key you can still use the copy-prompt flow with your Claude subscription, or use the desktop app."}
+              ? "Optional. A key is billed per use; empty uses your plan."
+              : "Stored in this browser, sent only to Anthropic."}
           </small>
         </label>
         <div className="field">
@@ -82,30 +120,27 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
       </section>
 
       <section className="panel">
-        <h3>Scheduling (FSRS-6)</h3>
+        <h3>Study</h3>
         <label className="field">
-          <span>Target recall <b>{Math.round(settings.retention * 100)}%</b></span>
+          <span title="Higher means more frequent reviews">Target recall <b>{Math.round(settings.retention * 100)}%</b></span>
           <input type="range" min={0.8} max={0.97} step={0.01} value={settings.retention} onChange={(e) => up({ retention: Number(e.target.value) })} />
-          <small className="muted">The chance you still know a card when it comes back. Higher means more frequent reviews. 90% suits most students; push to 95% in exam week.</small>
         </label>
         <label className="field">
           <span>New cards per day</span>
-          <input type="number" min={0} max={200} value={settings.newPerDay} onChange={(e) => up({ newPerDay: Math.max(0, Number(e.target.value) || 0) })} />
+          <input type="number" min={0} max={200} defaultValue={settings.newPerDay} onChange={(e) => up({ newPerDay: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
         </label>
-        <div className="row between setting-row">
-          <span>Auto-make cards when a new lecture appears</span>
+        <Row label="Auto-make cards when a new lecture appears">
           <Toggle label="Auto-make cards" on={settings.autoGenerate} onChange={(v) => up({ autoGenerate: v })} />
-        </div>
+        </Row>
       </section>
 
       <section className="panel">
         <h3>Data</h3>
-        <p className="muted small">Everything lives in this browser. Export a backup now and then.</p>
         <div className="row wrap">
           <Button icon={<IDownload size={16} />} onClick={exportAll}>Export backup</Button>
           <Button icon={<IUpload size={16} />} onClick={() => fileRef.current?.click()}>Import backup</Button>
           <Button variant="ghost" icon={<IPlus size={16} />} onClick={onAddStarter}>Add starter decks</Button>
-          <input ref={fileRef} type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && importAll(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importAll(f); }} />
         </div>
         {err && <div className="error-box">{err}</div>}
       </section>

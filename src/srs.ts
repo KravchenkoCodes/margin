@@ -58,6 +58,21 @@ export function buildQueue(cards: CardData[], logs: ReviewLog[], newPerDay: numb
   return { queue, dueCount: due.length, newCount: fresh.length };
 }
 
+/** Reviews per day for the last `days` days (oldest first) and the current streak.
+ *  A streak survives until the end of today even if nothing is reviewed yet. */
+export function activity(logs: ReviewLog[], days = 14, now = new Date()) {
+  const per = new Map<number, number>();
+  for (const l of logs) {
+    const day = startOfDay(new Date(l.at));
+    per.set(day, (per.get(day) ?? 0) + 1);
+  }
+  const ago = (i: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - i).getTime();
+  const counts = Array.from({ length: days }, (_, i) => per.get(ago(days - 1 - i)) ?? 0);
+  let streak = 0;
+  for (let i = per.has(ago(0)) ? 0 : 1; per.has(ago(i)); i++) streak++;
+  return { counts, streak };
+}
+
 export function nextDue(cards: CardData[]): Date | null {
   const ds = cards.filter((c) => !c.suspended && c.srs.state !== State.New).map((c) => +new Date(c.srs.due));
   return ds.length ? new Date(Math.min(...ds)) : null;

@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { desktop } from "../ai";
 import { cardContext, type Selection } from "../ask";
 import { instantiate, type Instance } from "../engine";
-import { IAsk, ICheck, IDice, IEye } from "../icons";
-import { buildQueue, interval, nextDue, preview, Rating, State, type Grade } from "../srs";
+import { IAsk, ICheck, IDice, IEye, IUndo } from "../icons";
+import { activity, buildQueue, interval, nextDue, preview, Rating, State, type Grade } from "../srs";
 import type { CardData, ReviewLog, Settings } from "../types";
 import { Button, Empty, Rich, spring } from "../ui";
 import { AskPanel, BoxSelect, type Box } from "./Ask";
@@ -16,8 +16,6 @@ const GRADES: { g: Grade; label: string; cls: string }[] = [
   { g: Rating.Easy, label: "Easy", cls: "easy" },
 ];
 
-const STATE_NAME = ["New", "Learning", "Review", "Relearning"];
-
 function safeInstance(c: CardData, seed?: number): Instance | { error: string } {
   try {
     return instantiate(c.template, seed);
@@ -26,8 +24,8 @@ function safeInstance(c: CardData, seed?: number): Instance | { error: string } 
   }
 }
 
-export function Review({ cards, logs, settings, onRate, onAdd }: {
-  cards: CardData[]; logs: ReviewLog[]; settings: Settings; onRate: (c: CardData, g: Grade) => void; onAdd: (c: CardData[]) => void;
+export function Review({ cards, logs, settings, onRate, onUndo, onAdd }: {
+  cards: CardData[]; logs: ReviewLog[]; settings: Settings; onRate: (c: CardData, g: Grade) => void; onUndo?: () => void; onAdd: (c: CardData[]) => void;
 }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -56,6 +54,13 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
     setRound((r) => r + 1);
   };
   const reroll = () => setNonce((n) => n + 1);
+  const doUndo = () => {
+    if (!onUndo) return;
+    onUndo();
+    setRevealed(false);
+    setRound((r) => r + 1);
+  };
+  const { streak } = activity(logs);
 
   // Ask Claude: highlighted text goes straight to the panel, otherwise draw a box first (desktop only).
   const cardEl = useRef<HTMLElement>(null);
@@ -81,23 +86,33 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (boxing || asking || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.("input, textarea")) return;
+      // Enter belongs to a focused button; Space always reveals, even right after clicking a tab.
+      if (e.key === "Enter" && (e.target as HTMLElement)?.closest?.("button")) return;
       if ((e.key === " " || e.key === "Enter") && !revealed) { e.preventDefault(); setRevealed(true); }
       else if (revealed && ["1", "2", "3", "4"].includes(e.key)) doRate(Number(e.key) as Grade);
       else if (e.key.toLowerCase() === "r" && !revealed) reroll();
+      else if (e.key.toLowerCase() === "u") doUndo();
       else if (e.key.toLowerCase() === "q") { e.preventDefault(); startAsk(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const undoButton = onUndo && <Button variant="ghost" className="small" icon={<IUndo size={14} />} onClick={doUndo}>Undo{settings.hints && <kbd>U</kbd>}</Button>;
+
   if (!card) {
     const nd = nextDue(cards);
+    const waiting = cards.filter((c) => !c.suspended && c.srs.state === State.New).length;
+    const message = [
+      reviewedToday ? `${reviewedToday} review${reviewedToday === 1 ? "" : "s"} today.` : "",
+      streak > 1 ? `${streak} day streak.` : "",
+      waiting ? `${waiting} new card${waiting === 1 ? "" : "s"} waiting (limit ${settings.newPerDay} a day).` : "",
+      nd ? `Next review ${+nd <= Date.now() ? "now" : `in ${interval(nd)}`}.` : waiting ? "" : "Add cards from a lecture to get started.",
+    ].filter(Boolean).join(" ");
     return (
       <Empty icon={<ICheck size={28} />} title="All caught up">
-        <p className="muted">
-          {reviewedToday ? `${reviewedToday} reviews today. ` : ""}
-          {nd ? `Next card in ${interval(nd)}.` : "Add cards from a lecture to get started."}
-        </p>
+        <p className="muted">{message}</p>
+        {undoButton}
       </Empty>
     );
   }
@@ -108,7 +123,13 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
       <div className="review-meta">
         <span className="count"><b>{q.dueCount}</b> due</span>
         <span className="count"><b>{q.newCount}</b> new</span>
-        <span className="count muted">{reviewedToday} done today</span>
+        <span className="count"><b>{reviewedToday}</b> done today</span>
+        <span className="grow" />
+        {streak > 0 && <span className="count"><b>{streak}</b> day streak</span>}
+        {undoButton}
+      </div>
+      <div className="progress" role="progressbar" aria-label="Today's progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((100 * reviewedToday) / (reviewedToday + q.queue.length))}>
+        <div style={{ width: `${(100 * reviewedToday) / (reviewedToday + q.queue.length)}%` }} />
       </div>
 
       <AnimatePresence mode="wait">
@@ -122,9 +143,7 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
           transition={spring}
         >
           <div className="card-head">
-            <span className="chip">{card.deck}</span>
-            <span className="chip ghost">{card.topic}</span>
-            <span className={`state s${card.srs.state}`}>{STATE_NAME[card.srs.state]}</span>
+            <span className="chip">{card.deck} · {card.topic}</span>
             <span className="grow" />
             {/* preventDefault keeps the highlighted text selected while the button is clicked */}
             <button className="icon-btn" title="Ask Claude (Q)" aria-label="Ask Claude" onMouseDown={(e) => e.preventDefault()} onClick={startAsk}>
@@ -171,7 +190,7 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
           {!revealed ? (
             <motion.div key="show" className="row center" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
               <Button variant="primary" className="wide" icon={<IEye size={18} />} onClick={() => setRevealed(true)}>
-                Show answer <kbd>Space</kbd>
+                Show answer {settings.hints && <kbd>Space</kbd>}
               </Button>
             </motion.div>
           ) : (
@@ -187,16 +206,12 @@ export function Review({ cards, logs, settings, onRate, onAdd }: {
                 >
                   <span className="grade-label">{label}</span>
                   <span className="grade-time">{times ? interval(times[g]) : ""}</span>
-                  <kbd>{g}</kbd>
+                  {settings.hints && <kbd>{g}</kbd>}
                 </motion.button>
               ))}
             </motion.div>
           )}
         </AnimatePresence>
-        <p className="hint muted">
-          {revealed ? "How well did you know it?" : card.srs.state === State.New ? "New card. Work it on paper, then reveal." : "Work it on paper, then reveal. R gives new numbers."}
-          {" "}Q asks Claude.
-        </p>
       </div>
 
       {boxing && <BoxSelect onBox={captureBox} onWhole={() => openAsk({})} onCancel={() => setBoxing(false)} />}

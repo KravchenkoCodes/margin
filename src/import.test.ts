@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePasted } from "./ai";
+import { readBackup, toCards } from "./cards";
 import { scan } from "./lectures";
 
 describe("pasted Claude replies", () => {
@@ -36,5 +37,27 @@ describe("lecture folder scan", () => {
     const out = await scan(root as Parameters<typeof scan>[0]);
     expect(out.map((f) => f.path)).toEqual(["Maths/L2.PDF", "Maths/notes.md", "L1.pdf"]);
     expect(out[0].key).toBe("Maths/L2.PDF@30");
+  });
+});
+
+describe("backup import", () => {
+  const [card] = toCards("D", [{ title: "t", topic: "t", template: { vars: [], constraints: [], variants: [{ question: "q", answer: "a", solution: "" }] } }]);
+  const file = (cards: unknown[], logs?: unknown) => JSON.stringify({ version: 1, cards, logs });
+
+  it("round-trips an export", () => {
+    expect(readBackup(file([card], [])).cards[0].id).toBe(card.id);
+  });
+
+  it("rejects files that would crash the app after being saved", () => {
+    expect(() => readBackup("{}")).toThrow(/No cards/);
+    expect(() => readBackup("null")).toThrow(/No cards/);
+    for (const bad of [null, { id: "x" }, { ...card, srs: undefined }, { ...card, template: { vars: [], variants: [] } }, { ...card, deck: 3 }])
+      expect(() => readBackup(file([card, bad]))).toThrow(/Card 2/);
+  });
+
+  it("fills in a missing constraints list and drops junk log entries", () => {
+    const r = readBackup(file([{ ...card, template: { vars: [], variants: card.template.variants } }], [null, { cardId: "x", rating: 3, at: 1, wasNew: true }]));
+    expect(r.cards[0].template.constraints).toEqual([]);
+    expect(r.logs).toHaveLength(1);
   });
 });

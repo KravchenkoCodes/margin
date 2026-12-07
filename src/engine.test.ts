@@ -47,3 +47,10 @@ describe("starter decks", () => {
     });
   }
 });
+
+describe("hand-edited templates", () => {
+  it("says which text is missing instead of a JavaScript error", () => {
+    const t = { vars: [], constraints: [], variants: [{ question: "q" }] } as unknown as Parameters<typeof checkTemplate>[0];
+    expect(checkTemplate(t)).toBe("Twist 1 has no answer text");
+  });
+});

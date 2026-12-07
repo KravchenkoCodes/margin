@@ -14,16 +14,21 @@ Last updated: 2026-12-07
 - **Ask Claude (7 Dec)**: Q or the card button; highlight text or drag a box; explanation on Sonnet/Haiku, follow-ups, flashcards approved before saving. Checked end to end in Electron with the plan login; installer rebuilt; 42 tests pass.
 - Security fix (7 Dec): `--allowedTools Read` let headless Claude read any file. Removed; PDF and image reading still work.
 
+- **Redesign (7 Dec)**: new "R" logo + installer icon (`build/icon.png`), sharp ruled UI with fewer labels/helper text, 7 rainbow themes x dark/light/system, text size, serif, animations, keyboard hints. Added undo (U), streak, progress bar, 14-day chart.
+- Fixed while testing: unsaved card edits lost on Esc; Cancel kept the edited title; bad backup could brick the app; import replaced data without asking; "new per day" box typed as "05"; blank deck name allowed; starter decks duplicated.
+- Tested 7 Dec: ~100 browser checks (mock API), real plan ask (box) + generate in Electron with a throwaway profile; 47 unit tests; installer rebuilt.
+
 ## In progress
 - Nothing.
 
 ## Next steps
-- Reinstall from `release/` (the older installed copy has the file-reading flaw).
+- Reinstall from `release/` (new design; the older installed copy has the file-reading flaw).
+- Merge branch `redesign-themes-settings` into `main`.
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
 - Make cards from a real lecture PDF with Opus.
 - Folder picker in the desktop app: `showDirectoryPicker` exists but the native dialog + permission after restart are untested.
-- Optional: app icon, auto-update, code signing (SmartScreen warning), numeric answer checking, code-split bundle.
+- Optional: auto-update, code signing (SmartScreen warning), numeric answer checking, code-split bundle.
 
 ## Open questions / decisions
 - Data lives in the app's local IndexedDB (browser and desktop are separate): use Settings > Export/Import to move it.

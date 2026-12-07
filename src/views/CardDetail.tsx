@@ -20,11 +20,22 @@ export function CardDetail({ card, isNew, decks, onClose, onSave, onDelete }: {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
   const [confirmDel, setConfirmDel] = useState(false);
 
+  const original = () => JSON.stringify(card.template, null, 2);
+  const dirty = editing && (json !== original() || meta.title !== card.title || meta.deck !== card.deck || meta.topic !== card.topic);
+  const close = () => {
+    if (!dirty || window.confirm("Discard your changes?")) onClose();
+  };
+  const cancel = () => {
+    setEditing(false);
+    setJson(original());
+    setMeta({ deck: card.deck, topic: card.topic, title: card.title });
+  };
+
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  });
 
   // Live-validated template while editing.
   const parsed = useMemo((): { t: Template | null; error: string | null } => {
@@ -53,7 +64,7 @@ export function CardDetail({ card, isNew, decks, onClose, onSave, onDelete }: {
 
   // Portal: the animated page wrapper has a filter/transform, which would trap position: fixed.
   return createPortal(
-    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>
       <motion.div
         className="sheet"
         initial={{ opacity: 0, y: 30, scale: 0.98 }}
@@ -68,7 +79,7 @@ export function CardDetail({ card, isNew, decks, onClose, onSave, onDelete }: {
           ) : (
             <h2>{card.title}</h2>
           )}
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><IClose size={18} /></button>
+          <button className="icon-btn" onClick={close} aria-label="Close"><IClose size={18} /></button>
         </div>
 
         {editing ? (
@@ -134,11 +145,11 @@ export function CardDetail({ card, isNew, decks, onClose, onSave, onDelete }: {
         <div className="sheet-actions">
           {editing ? (
             <>
-              {!isNew && <Button variant="ghost" onClick={() => { setEditing(false); setJson(JSON.stringify(card.template, null, 2)); }}>Cancel</Button>}
+              {!isNew && <Button variant="ghost" onClick={cancel}>Cancel</Button>}
               <span className="grow" />
               <Button
                 variant="primary"
-                disabled={!!parsed.error || !parsed.t}
+                disabled={!!parsed.error || !parsed.t || !meta.title.trim() || !meta.deck.trim()}
                 onClick={() => { onSave({ ...card, ...meta, template: parsed.t! }); setEditing(false); }}
               >
                 {isNew ? "Add card" : "Save"}

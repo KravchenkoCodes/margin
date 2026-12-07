@@ -7,7 +7,7 @@ import { instantiate } from "../engine";
 import { ICheck, ICopy, ICreate, IFile, IFolder, IRefresh, IUpload } from "../icons";
 import * as L from "../lectures";
 import type { CardData, Settings } from "../types";
-import { Button, Rich, spring, Toggle } from "../ui";
+import { Button, Rich, Segmented, spring, Toggle } from "../ui";
 
 export type Result = { deck: string; cards: (Checked & { on: boolean })[]; source: string };
 /** Lives in App so a paid generation isn't lost if you switch tabs while it runs. */
@@ -86,7 +86,7 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
           <p className="muted">Folder watching needs a Chromium browser (Chrome, Edge, Vivaldi, Brave).</p>
         ) : lect.access === "none" ? (
           <>
-            <p className="muted">Point Recall at the folder where your lecture PDFs land (e.g. a synced college drive). New lectures show up here automatically.</p>
+            <p className="muted">Choose the folder your lecture PDFs land in.</p>
             <Button variant="primary" icon={<IFolder size={16} />} onClick={onConnect}>Connect folder</Button>
           </>
         ) : lect.access !== "granted" ? (
@@ -132,14 +132,7 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
           <ICreate size={18} />
           <h3>Make cards from a lecture</h3>
           <span className="grow" />
-          <div className="seg">
-            {(["file", "text"] as const).map((m) => (
-              <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
-                {mode === m && <motion.span layoutId="seg-pill" className="seg-pill" transition={spring} />}
-                <span>{m === "file" ? "File" : "Paste text"}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented label="Source" value={mode} onChange={setMode} options={[["file", "File"], ["text", "Paste text"]]} />
         </div>
 
         {mode === "file" ? (
@@ -171,12 +164,11 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
                 </motion.span>
               )}
             </AnimatePresence>
-            {viaPlan && busy === null && <span className="muted small">Uses your Claude plan via Claude Code</span>}
           </div>
         ) : (
           <div className="nokey">
             <p className="muted small">
-              No API key set. Use your Claude subscription instead: copy the prompt, paste it into claude.ai with the lecture attached, then paste the reply below. Or <a onClick={goSettings}>add an API key</a> for one-click generation.
+              Copy the prompt into claude.ai with your lecture, then paste the reply here. Or <a onClick={goSettings}>add an API key</a>.
             </p>
             <Button
               icon={copied ? <ICheck size={16} /> : <ICopy size={16} />}
@@ -206,7 +198,7 @@ export function ResultView({ result, setResult, onAdd }: { result: Result; setRe
         <label className="deck-name">Deck <input value={result.deck} onChange={(e) => setResult({ ...result, deck: e.target.value })} /></label>
         <div className="row">
           <Button variant="ghost" onClick={() => setResult(null)}>Discard</Button>
-          <Button variant="primary" disabled={!chosen.length} onClick={() => onAdd(toCards(result.deck, chosen, result.source))}>
+          <Button variant="primary" disabled={!chosen.length || !result.deck.trim()} onClick={() => onAdd(toCards(result.deck, chosen, result.source))}>
             Add {chosen.length} card{chosen.length === 1 ? "" : "s"}
           </Button>
         </div>

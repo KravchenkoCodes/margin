@@ -142,6 +142,7 @@ export function instantiate(t: Template, seed = Math.floor(Math.random() * 2 ** 
     const vi = variant ?? Math.floor(rng() * t.variants.length);
     const v = t.variants[vi % t.variants.length];
     const part = (label: string, s: string) => {
+      if (typeof s !== "string") throw new Error(`Twist ${(vi % t.variants.length) + 1} has no ${label.toLowerCase()} text`);
       try {
         return interpolate(s);
       } catch (e) {

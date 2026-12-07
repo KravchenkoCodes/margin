@@ -23,5 +23,8 @@ Spaced repetition for STEM: each card is a question *generator* (random values +
 
 ## Conventions
 - No CSS framework; tokens in `src/styles.css`. Icons are hand-drawn in `src/icons.tsx`.
+- Design: sharp corners, hairline rules instead of boxes, no uppercase eyebrow labels, minimal helper text.
+- Themes: `[data-theme]` accents in `styles.css` are mirrored by `SWATCH` in `SettingsView.tsx`; keep text at 4.5:1 in dark and light.
+- Logo path lives in `icons.tsx`, `index.html` (favicon) and `build/icon.svg` (source of `icon.png`).
 - Overlays must portal to `document.body` (the animated page wrapper traps `position: fixed`).
 - Seed strings are plain JSON-style strings with `\\` for LaTeX backslashes; don't use template literals (`${{` breaks).
