@@ -1,0 +1,27 @@
+# Recall
+
+Spaced repetition for STEM: each card is a question *generator* (random values + several "twists"), scheduled with FSRS-6.
+
+## Run / build / test
+- `npm ci` then `npm run dev` (http://localhost:5199)
+- `npm test` (vitest), `npm run build` (tsc + vite)
+- Desktop: `npm run desktop` (build + Electron). Installer: `npm run dist:win` -> `release/Recall Setup x.y.z.exe`.
+  - After `npm ci`, run `node node_modules/electron/install.js` (npm's allow-scripts blocks Electron's binary download).
+  - NSIS fails on paths over 260 chars: if the project path is long, `subst R: <project>` and build from `R:\`.
+
+## Structure
+- `src/engine.ts` - template engine: math.js vars, constraints, `{{expr}}` interpolation, LaTeX formatting. `checkTemplate` validates over many seeds.
+- `src/seed.ts` - starter decks. Every seed card is tested (instantiates + KaTeX parses) in `engine.test.ts`.
+- `src/srs.ts` - ts-fsrs wrapper, daily queue.
+- `src/ai.ts` - Claude card generation (beta stream, structured output via zod, refusal fallback) + copy-prompt flow.
+- `src/ask.ts` + `src/views/Ask.tsx` - Ask Claude (Q in Review): highlight or box -> explain, follow-ups, flashcards. Box capture is `app:capture` (desktop only).
+- `electron/claude-args.cjs` - CLI flags. Never add `--allowedTools Read`: it lets Claude read any file on the PC.
+- `src/lectures.ts` - File System Access API folder watching (Chromium only).
+- `src/db.ts` - IndexedDB key-value store. All data is local to the browser.
+- `electron/main.cjs` - desktop shell: serves `dist` on `app://recall/` (with CSP), and runs `claude -p` (Claude Code CLI, user's plan login, Read tool only, temp dir) for card generation. `preload.cjs` exposes `window.desktop`. Renderer side: `generateViaPlan`/`makeCards` in `ai.ts` (API key wins if set).
+- `src/views/*` - Review, Library (+ CardDetail editor), Create, Settings.
+
+## Conventions
+- No CSS framework; tokens in `src/styles.css`. Icons are hand-drawn in `src/icons.tsx`.
+- Overlays must portal to `document.body` (the animated page wrapper traps `position: fixed`).
+- Seed strings are plain JSON-style strings with `\\` for LaTeX backslashes; don't use template literals (`${{` breaks).

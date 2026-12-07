@@ -1,0 +1,31 @@
+# PROGRESS - Recall
+Last updated: 2026-12-07
+
+## Done
+- Template engine (random values, constraints, variants/"twists", LaTeX output) + tests.
+- FSRS-6 scheduling (ts-fsrs), daily new-card limit, learn-ahead.
+- UI: Review (keyboard 1-4, Space, R), Cards library + editor with live preview, Create, Settings. Custom icons, motion transitions.
+- 18 starter cards: Eng Maths, Physics & Circuits, Materials, CS.
+- Card generation: Claude API (PDF/text), copy-prompt flow (browser), or **desktop app via Claude Code CLI = Claude plan, no API key**.
+- Lecture folder watching (Chromium/Electron): lists PDFs, manual "Make cards", optional auto mode for new files only.
+- Desktop app (Electron 45): `release/Recall Setup 0.1.0.exe` (unsigned). Tested: packaged app loads with CSP and no console errors, real plan generation from text and PDF (Haiku/Sonnet), cards persist across restarts.
+- Production build tested against a mock Claude server too.
+- Moved to `C:\Users\Andriy\dev\Recall` (copy; the old session folder is stale, don't edit it).
+- **Ask Claude (7 Dec)**: Q or the card button; highlight text or drag a box; explanation on Sonnet/Haiku, follow-ups, flashcards approved before saving. Checked end to end in Electron with the plan login; installer rebuilt; 42 tests pass.
+- Security fix (7 Dec): `--allowedTools Read` let headless Claude read any file. Removed; PDF and image reading still work.
+
+## In progress
+- Nothing.
+
+## Next steps
+- Reinstall from `release/` (the older installed copy has the file-reading flaw).
+- After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
+- Ask Claude is only on the Review screen, not the Cards library.
+- Make cards from a real lecture PDF with Opus.
+- Folder picker in the desktop app: `showDirectoryPicker` exists but the native dialog + permission after restart are untested.
+- Optional: app icon, auto-update, code signing (SmartScreen warning), numeric answer checking, code-split bundle.
+
+## Open questions / decisions
+- Data lives in the app's local IndexedDB (browser and desktop are separate): use Settings > Export/Import to move it.
+- Git set up 7 Dec (branch `main`, local only, no remote).
+- Handwritten notes need a pen or touchscreen on the PC; confirm which app "Notes+" means.

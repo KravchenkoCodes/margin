@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "recall", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5199 },
+    { "name": "mock-claude", "runtimeExecutable": "node", "runtimeArgs": ["scripts/mock-claude.mjs", "8787"], "port": 8787 },
+    { "name": "recall-prod-mock", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set VITE_ANTHROPIC_BASE_URL=http://localhost:8787&& npx vite build --outDir dist-mock && npx vite preview --outDir dist-mock --port 5299 --strictPort"], "port": 5299 }
+  ]
+}
