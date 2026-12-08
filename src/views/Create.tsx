@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { canGenerate, copyPrompt, desktop, errorText, makeCards, parsePasted, type Checked, type Source } from "../ai";
+import { errorText, makeCards, type Checked, type Source } from "../ai";
 import type { LectureState } from "../App";
 import { toCards } from "../cards";
 import { instantiate } from "../engine";
-import { ICheck, ICopy, ICreate, IFile, IFolder, IRefresh, IUpload } from "../icons";
+import { ICheck, ICreate, IFile, IFolder, IRefresh, IUpload } from "../icons";
 import * as L from "../lectures";
 import type { CardData, Settings } from "../types";
 import { Button, Rich, Segmented, spring, Toggle } from "../ui";
@@ -14,10 +14,10 @@ export type Result = { deck: string; cards: (Checked & { on: boolean })[]; sourc
 export type GenState = { busy: number | null; err: string | null; result: Result | null };
 export const GEN0: GenState = { busy: null, err: null, result: null };
 
-export function Create({ settings, setSettings, lect, gen, setGen, onConnect, onRescan, onMake, onAdd, goSettings }: {
+export function Create({ settings, setSettings, lect, gen, setGen, onConnect, onRescan, onMake, onAdd }: {
   settings: Settings; setSettings: (s: Settings) => void; lect: LectureState;
   gen: GenState; setGen: Dispatch<SetStateAction<GenState>>;
-  onConnect: () => void; onRescan: () => void; onMake: (f: L.LectureFile) => void; onAdd: (c: CardData[]) => void; goSettings: () => void;
+  onConnect: () => void; onRescan: () => void; onMake: (f: L.LectureFile) => void; onAdd: (c: CardData[]) => void;
 }) {
   const [src, setSrc] = useState<Source | null>(null);
   const [mode, setMode] = useState<"file" | "text">("file");
@@ -27,12 +27,8 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
   const setBusy = (busy: number | null) => setGen((g) => ({ ...g, busy }));
   const setErr = (err: string | null) => setGen((g) => ({ ...g, err }));
   const setResult = (result: Result | null) => setGen((g) => ({ ...g, result }));
-  const [pasted, setPasted] = useState("");
-  const [copied, setCopied] = useState(false);
   const [drag, setDrag] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const hasKey = canGenerate(settings);
-  const viaPlan = !settings.apiKey && !!desktop;
 
   const takeFile = async (f: File) => {
     setErr(null);
@@ -57,19 +53,9 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
     }
   };
 
-  const importPasted = () => {
-    try {
-      const r = parsePasted(pasted);
-      setResult({ deck: r.deck, source: "claude.ai", cards: r.cards.map((c) => ({ ...c, on: !c.error })) });
-      setErr(null);
-    } catch (e) {
-      setErr(errorText(e));
-    }
-  };
-
   const unprocessed = lect.files.filter((f) => !lect.processed.has(f.key));
 
-  if (result) return <ResultView result={result} setResult={setResult} onAdd={(c) => { onAdd(c); setResult(null); setSrc(null); setText(""); setPasted(""); }} />;
+  if (result) return <ResultView result={result} setResult={setResult} onAdd={(c) => { onAdd(c); setResult(null); setSrc(null); setText(""); }} />;
 
   return (
     <div className="create">
@@ -82,16 +68,14 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
             <motion.button whileTap={{ rotate: 180 }} transition={spring} className="icon-btn" title="Rescan" onClick={onRescan}><IRefresh size={16} /></motion.button>
           )}
         </div>
-        {!L.supported() && lect.access === "none" ? (
-          <p className="muted">Folder watching needs a Chromium browser (Chrome, Edge, Vivaldi, Brave).</p>
-        ) : lect.access === "none" ? (
+        {lect.access === "none" ? (
           <>
             <p className="muted">Choose the folder your lecture PDFs land in.</p>
             <Button variant="primary" icon={<IFolder size={16} />} onClick={onConnect}>Connect folder</Button>
           </>
         ) : lect.access !== "granted" ? (
           <>
-            <p className="muted">The browser needs your OK to read <b>{lect.dir?.name}</b> again.</p>
+            <p className="muted">Recall needs your OK to read <b>{lect.dir?.name}</b> again.</p>
             <div className="row"><Button variant="primary" onClick={onRescan}>Allow access</Button><Button variant="ghost" onClick={onConnect}>Choose another</Button></div>
           </>
         ) : (
@@ -102,7 +86,6 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
                 <Toggle label="Auto-make cards" on={settings.autoGenerate} onChange={(v) => setSettings({ ...settings, autoGenerate: v })} />
               </label>
             </div>
-            {settings.autoGenerate && !hasKey && <p className="warn small">Auto mode needs an API key. <a onClick={goSettings}>Add one</a></p>}
             <ul className="files">
               {lect.files.slice(0, 40).map((f) => {
                 const done = lect.processed.has(f.key);
@@ -116,7 +99,7 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
                     ) : lect.busy === f.key ? (
                       <span className="shimmer small">Reading…</span>
                     ) : (
-                      <Button variant="ghost" className="small" disabled={!hasKey || !!lect.busy} onClick={() => onMake(f)}>Make cards</Button>
+                      <Button variant="ghost" className="small" disabled={!!lect.busy} onClick={() => onMake(f)}>Make cards</Button>
                     )}
                   </li>
                 );
@@ -152,34 +135,18 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
 
         <input className="focus-input" placeholder="Optional focus, e.g. “only Laplace transforms” or “exam-style questions”" value={extra} onChange={(e) => setExtra(e.target.value)} />
 
-        {hasKey ? (
-          <div className="row">
-            <Button variant="primary" icon={<ICreate size={16} />} disabled={busy !== null} onClick={run}>
-              {busy !== null ? "Generating…" : "Generate cards"}
-            </Button>
-            <AnimatePresence>
-              {busy !== null && (
-                <motion.span className="shimmer small" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  {busy ? `Writing cards · ${(busy / 1000).toFixed(1)}k chars` : viaPlan ? "Claude is reading the lecture (1-5 min)…" : "Reading the lecture…"}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
-        ) : (
-          <div className="nokey">
-            <p className="muted small">
-              Copy the prompt into claude.ai with your lecture, then paste the reply here. Or <a onClick={goSettings}>add an API key</a>.
-            </p>
-            <Button
-              icon={copied ? <ICheck size={16} /> : <ICopy size={16} />}
-              onClick={async () => { await navigator.clipboard.writeText(copyPrompt(extra)); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-            >
-              {copied ? "Copied" : "Copy prompt"}
-            </Button>
-            <textarea className="paste small-h" placeholder="Paste Claude's JSON reply here" value={pasted} onChange={(e) => setPasted(e.target.value)} />
-            <Button variant="primary" disabled={!pasted.trim()} onClick={importPasted}>Import cards</Button>
-          </div>
-        )}
+        <div className="row">
+          <Button variant="primary" icon={<ICreate size={16} />} disabled={busy !== null} onClick={run}>
+            {busy !== null ? "Generating…" : "Generate cards"}
+          </Button>
+          <AnimatePresence>
+            {busy !== null && (
+              <motion.span className="shimmer small" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {busy ? `Writing cards · ${(busy / 1000).toFixed(1)}k chars` : !settings.apiKey ? "Claude is reading the lecture (1-5 min)…" : "Reading the lecture…"}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
         <AnimatePresence>{err && <motion.div className="error-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{err}</motion.div>}</AnimatePresence>
       </section>
     </div>

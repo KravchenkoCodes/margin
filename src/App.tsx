@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, MotionConfig, MotionGlobalConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { canGenerate, errorText, makeCards } from "./ai";
+import { errorText, makeCards } from "./ai";
 import { toCards } from "./cards";
 import { get, set } from "./db";
 import { ICreate, IDecks, ILibrary, ISettings, IStats, Logo } from "./icons";
@@ -156,7 +156,6 @@ export default function App() {
   const busyRef = useRef(false); // one generation at a time, manual or automatic
   const makeFromLecture = useCallback(
     async (f: L.LectureFile, opts: { auto: boolean }) => {
-      if (!canGenerate({ apiKey: settings.apiKey })) return setToast("Add an API key in Settings first");
       if (busyRef.current) return;
       busyRef.current = true;
       setLect((s) => ({ ...s, busy: f.key }));
@@ -187,7 +186,7 @@ export default function App() {
   useEffect(() => {
     const tick = async () => {
       const r = await rescan();
-      if (!r || r.access !== "granted" || !settings.autoGenerate || !canGenerate(settings) || busyRef.current) return;
+      if (!r || r.access !== "granted" || !settings.autoGenerate || busyRef.current) return;
       const baseline = new Set((await get<string[]>("baseline")) ?? []);
       const fresh = r.files.find((f) => !r.processed.has(f.key) && !baseline.has(f.key));
       if (fresh) await makeFromLecture(fresh, { auto: true });
@@ -330,7 +329,6 @@ export default function App() {
                 onRescan={() => rescan(true)}
                 onMake={(f) => makeFromLecture(f, { auto: false })}
                 onAdd={addCards}
-                goSettings={() => go({ page: "settings" })}
               />
             )}
             {view.page === "stats" && <Stats cards={cards} logs={logs} settings={settings} names={names} />}

@@ -16,7 +16,6 @@ type DirHandle = FileSystemDirectoryHandle & {
 };
 
 export const MAX_BYTES = 23 * 1024 * 1024; // API request limit is 32 MB and base64 adds a third
-export const supported = () => "showDirectoryPicker" in window;
 
 export async function pickFolder(): Promise<DirHandle> {
   const h = (await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: "read" }));

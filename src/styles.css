@@ -381,8 +381,6 @@ th.col-due, th.col-ivl, th.col-d, th.col-reps, th.col-lapses, th.col-created { t
 .drop:hover, .drop.drag { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .drop.has { border-style: solid; color: var(--text); }
 .paste { min-height: 140px; resize: vertical; }
-.paste.small-h { min-height: 90px; }
-.nokey { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .shimmer { background: linear-gradient(90deg, var(--muted) 30%, var(--text) 50%, var(--muted) 70%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.6s linear infinite; }
 :root[data-motion="off"] .shimmer { color: var(--muted); }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }

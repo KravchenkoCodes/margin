@@ -7,9 +7,7 @@
   "description": "Spaced repetition for STEM with generated question variants",
   "author": "Recall",
   "scripts": {
-    "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
     "test": "vitest run",
     "desktop": "vite build && electron .",
     "dist:win": "npm run build && electron-builder --win nsis"

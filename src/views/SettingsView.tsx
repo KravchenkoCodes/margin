@@ -14,7 +14,7 @@ const MODELS: { id: Model; label: string; note: string }[] = [
 
 function PlanStatus({ usingKey }: { usingKey: boolean }) {
   const [s, setS] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
-  useEffect(() => void desktop!.claudeStatus().then(setS), []);
+  useEffect(() => void desktop.claudeStatus().then(setS), []);
   return (
     <p className={`small ${s && !s.ok ? "warn" : "muted"}`}>
       {!s ? "Checking Claude Code…"
@@ -121,18 +121,14 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
 
       <section className="panel">
         <h3>Claude</h3>
-        {desktop && <PlanStatus usingKey={!!settings.apiKey} />}
+        <PlanStatus usingKey={!!settings.apiKey} />
         <label className="field">
           <span>API key</span>
           <div className="row">
             <input type={showKey ? "text" : "password"} placeholder="sk-ant-…" value={settings.apiKey} onChange={(e) => up({ apiKey: e.target.value.trim() })} autoComplete="off" />
             <Button variant="ghost" onClick={() => setShowKey(!showKey)}>{showKey ? "Hide" : "Show"}</Button>
           </div>
-          <small className="muted">
-            {desktop
-              ? "Optional. A key is billed per use; empty uses your plan."
-              : "Stored in this browser, sent only to Anthropic."}
-          </small>
+          <small className="muted">Optional. A key is billed per use; empty uses your plan.</small>
         </label>
         <div className="field">
           <span>Model for making cards</span>

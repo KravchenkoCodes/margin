@@ -1,7 +1,7 @@
 // The selection box drawn over the app, and the panel with Claude's answer, follow-ups and new cards.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { canGenerate, errorText, makeCards } from "../ai";
+import { errorText, makeCards } from "../ai";
 import { ask, CARD_FOCUS, cardSource, EXPLAIN, toRect, type Selection, type Turn } from "../ask";
 import { IClose, ICreate } from "../icons";
 import type { CardData, Settings } from "../types";
@@ -92,7 +92,7 @@ export function AskPanel({ context, deck, sel, settings, onAdd, onClose }: {
 
   // Explain straight away; the ref stops React's dev double-mount from asking twice.
   useEffect(() => {
-    if (started.current || !canGenerate(settings)) return;
+    if (started.current) return;
     started.current = true;
     send(EXPLAIN);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,20 +142,14 @@ export function AskPanel({ context, deck, sel, settings, onAdd, onClose }: {
             </div>
             {err && <div className="error-box">{err}</div>}
 
-            {canGenerate(settings) ? (
-              <>
-                <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) send(text.trim()); }}>
-                  <input autoFocus aria-label="Your question" placeholder="Ask a follow-up question" value={text} onChange={(e) => setText(e.target.value)} />
-                  <Button variant="primary" type="submit" disabled={busy || !text.trim()}>Ask</Button>
-                </form>
-                <div className="sheet-actions">
-                  <Button icon={<ICreate size={16} />} disabled={busy} onClick={make}>Make flashcards</Button>
-                  {err && !turns.length && <Button variant="ghost" disabled={busy} onClick={() => send(EXPLAIN)}>Try again</Button>}
-                </div>
-              </>
-            ) : (
-              <p className="muted small">Asking Claude needs the desktop app, or an API key in Settings.</p>
-            )}
+            <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) send(text.trim()); }}>
+              <input autoFocus aria-label="Your question" placeholder="Ask a follow-up question" value={text} onChange={(e) => setText(e.target.value)} />
+              <Button variant="primary" type="submit" disabled={busy || !text.trim()}>Ask</Button>
+            </form>
+            <div className="sheet-actions">
+              <Button icon={<ICreate size={16} />} disabled={busy} onClick={make}>Make flashcards</Button>
+              {err && !turns.length && <Button variant="ghost" disabled={busy} onClick={() => send(EXPLAIN)}>Try again</Button>}
+            </div>
           </>
         )}
       </div>

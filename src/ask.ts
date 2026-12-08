@@ -55,13 +55,11 @@ export async function ask(req: AskRequest, s: { apiKey: string; model: Model }, 
   const model: Model = s.model === "claude-haiku-5-5" ? s.model : "claude-sonnet-5-5";
   const image = req.sel.image;
   if (!s.apiKey) {
-    if (!bridge) throw new Error("Asking Claude needs the desktop app or an API key in Settings.");
     const r = await bridge.ask({ system: ASK_SYSTEM, prompt: askPrompt(req, true), model, ...(image ? { imageBase64: image } : {}) });
     if (!r.ok) throw new Error(r.error);
     return String(r.data).trim();
   }
-  const url = baseURL ?? (import.meta.env?.VITE_ANTHROPIC_BASE_URL as string | undefined);
-  const client = new Anthropic({ apiKey: s.apiKey, dangerouslyAllowBrowser: true, ...(url ? { baseURL: url } : {}) });
+  const client = new Anthropic({ apiKey: s.apiKey, dangerouslyAllowBrowser: true, ...(baseURL ? { baseURL } : {}) });
   const msg = await client.messages
     .stream({
       model,

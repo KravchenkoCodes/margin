@@ -6,7 +6,7 @@ Last updated: 2026-12-08
 - FSRS-6 scheduling (ts-fsrs), daily new-card limit, learn-ahead.
 - UI: Review (keyboard 1-4, Space, R), Cards library + editor with live preview, Create, Settings. Custom icons, motion transitions.
 - 18 starter cards: Eng Maths, Physics & Circuits, Materials, CS.
-- Card generation: Claude API (PDF/text), copy-prompt flow (browser), or **desktop app via Claude Code CLI = Claude plan, no API key**.
+- Card generation: Claude API (PDF/text), copy-prompt flow (removed 8 Dec), or **desktop app via Claude Code CLI = Claude plan, no API key**.
 - Lecture folder watching (Chromium/Electron): lists PDFs, manual "Make cards", optional auto mode for new files only.
 - Desktop app (Electron 45): `release/Recall Setup 0.1.0.exe` (unsigned). Tested: packaged app loads with CSP and no console errors, real plan generation from text and PDF (Haiku/Sonnet), cards persist across restarts.
 - Production build tested against a mock Claude server too.
@@ -21,12 +21,13 @@ Last updated: 2026-12-08
 - **8 Dec, Anki features + Mochi-style UI** (branch `claude/peaceful-kepler-790a04`, uncommitted): sidebar with deck tree; Anki deck list (New/Learn/Due) and subdecks (`A::B`); deck overview with rename/delete, per-deck limits + retention, custom study (raise limits, forgotten, ahead, new, cram by search). Review: bury `-`, suspend `@`, flags Ctrl+1-7, mark `*`, edit `E`, info `I`, set due Ctrl+Shift+D, forget Ctrl+Alt+N, delete Ctrl+Del, timer, Ctrl+Z undo for everything. Browse: Anki search syntax, filters sidebar, sortable table, bulk actions, tags. Stats: today, retention, counts, forecast, reviews, intervals, difficulty, year heatmap. Settings: reviews/day, learning/relearning steps, leeches, display order, max interval, fuzz, FSRS params, day start hour, learn-ahead.
 - Checked 8 Dec: 55 tests, tsc clean; phone width (375 px) fixed and checked on every page; in browser: deck list, overview, study + rate + bury + undo, browse search, stats, settings, light/dark. No console errors.
 
+- **8 Dec, desktop only** (branch `claude/kind-austin-e58016`): web version removed (dev server, browser fallbacks, copy-prompt flow, `.claude/launch.json`). 53 tests, tsc + build clean; installer rebuilt; packaged app opened all pages with no console errors.
+
 ## In progress
-- Nothing. Committed on branch `claude/peaceful-kepler-790a04` (not merged).
+- Nothing. Desktop-only change is committed and merged into `main`.
 
 ## Next steps
-- Install `release/Recall Setup 0.1.0.exe` from this worktree (built 8 Dec; packaged app tested with a throwaway profile: all pages, study + rating, data kept after restart, no console errors).
-- Merge `claude/peaceful-kepler-790a04` into `main` (it already contains `redesign-themes-settings`).
+- Install `release/Recall Setup 0.1.0.exe` from the `kind-austin-e58016` worktree.
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
 - Make cards from a real lecture PDF with Opus.
@@ -34,6 +35,6 @@ Last updated: 2026-12-08
 - Optional: auto-update, code signing (SmartScreen warning), numeric answer checking, code-split bundle.
 
 ## Open questions / decisions
-- Data lives in the app's local IndexedDB (browser and desktop are separate): use Settings > Export/Import to move it.
+- Data lives in the app's local IndexedDB . Use Settings > Export/Import to back it up. Cards made in the old browser version stay in that browser; recover them by running commit `f790f43` with `npm run dev` and exporting.
 - Git set up 7 Dec (branch `main`, local only, no remote).
 - Handwritten notes need a pen or touchscreen on the PC; confirm which app "Notes+" means.

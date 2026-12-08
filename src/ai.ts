@@ -1,4 +1,4 @@
-// Lecture -> card templates with Claude. Also builds a copy-paste prompt for use without an API key.
+// Lecture -> card templates with Claude.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -49,10 +49,6 @@ QUALITY RULES
 export const USER = (extra: string) =>
   `Make cards from the attached lecture.${extra ? `\nFocus: ${extra}` : ""}\nReturn JSON matching the schema.`;
 
-/** Prompt for people without an API key: paste into claude.ai with the PDF attached. */
-export const copyPrompt = (extra: string) =>
-  `${SYSTEM}\n\n${USER(extra)}\nReturn ONLY a JSON object of the form {"deck": string, "cards": [{"title","topic","vars":[{"name","expr"}],"constraints":[string],"variants":[{"question","answer","solution"}]}]} inside one \`\`\`json block.`;
-
 export interface Checked {
   title: string;
   topic: string;
@@ -71,13 +67,6 @@ export function checkDeck(raw: unknown): { deck: string; cards: Checked[] } {
   };
 }
 
-/** Parse what the user pasted back from claude.ai (tolerates ```json fences and surrounding text). */
-export function parsePasted(text: string) {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = fenced ? fenced[1] : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  return checkDeck(JSON.parse(body));
-}
-
 export type Source =
   | { kind: "pdf"; base64: string; name: string }
   | { kind: "text"; text: string; name: string }
@@ -87,8 +76,7 @@ export async function generate(
   src: Source,
   opts: { apiKey: string; model: Model; extra: string; onProgress?: (chars: number) => void; baseURL?: string },
 ) {
-  // baseURL override only for tests / local mock (VITE_ANTHROPIC_BASE_URL); normal use hits api.anthropic.com.
-  const baseURL = opts.baseURL ?? (import.meta.env?.VITE_ANTHROPIC_BASE_URL as string | undefined);
+  const { baseURL } = opts; // tests only; the app always hits api.anthropic.com
   const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true, ...(baseURL ? { baseURL } : {}) });
   const doc =
     src.kind === "pdf"
@@ -132,7 +120,7 @@ export async function generate(
   return checkDeck(msg.parsed_output);
 }
 
-/** Bridge from the desktop app (electron/preload.cjs). Undefined in a normal browser. */
+/** Bridge to the Electron main process (electron/preload.cjs). Only unit tests run without it. */
 type Desktop = {
   claudeStatus(): Promise<{ ok: boolean; version?: string; error?: string }>;
   generate(r: { system: string; schema: string; prompt: string; model: string; pdfBase64?: string; imageBase64?: string }): Promise<Reply>;
@@ -140,11 +128,10 @@ type Desktop = {
   capture(rect: { x: number; y: number; width: number; height: number }): Promise<string>;
 };
 type Reply = { ok: true; data: unknown } | { ok: false; error: string };
-export const desktop = (globalThis as { desktop?: Desktop }).desktop;
+export const desktop = (globalThis as unknown as { desktop: Desktop }).desktop;
 
-/** Desktop only: runs the local Claude Code CLI, which uses the Claude plan you are logged in with. */
+/** Runs the local Claude Code CLI, which uses the Claude plan you are logged in with. */
 export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge = desktop) {
-  if (!bridge) throw new Error("Plan generation needs the desktop app.");
   const boxed = src.kind === "image" ? "The part the student boxed is the image selection.png in the current folder. Open it with the Read tool.\n" : "";
   const prompt = src.kind === "pdf"
     ? `The lecture "${src.name}" is the file lecture.pdf in the current folder. Read all of it with the Read tool (page ranges if long).\n${USER(opts.extra)}`
@@ -158,8 +145,7 @@ export async function generateViaPlan(src: Source, opts: { model: Model; extra: 
   return checkDeck(r.data);
 }
 
-/** API key wins if set; otherwise the desktop app uses your Claude plan. */
-export const canGenerate = (s: { apiKey: string }) => !!s.apiKey || !!desktop;
+/** API key wins if set; otherwise your Claude plan. */
 export const makeCards = (src: Source, s: { apiKey: string; model: Model }, extra: string, onProgress?: (n: number) => void) =>
   s.apiKey ? generate(src, { apiKey: s.apiKey, model: s.model, extra, onProgress }) : generateViaPlan(src, { model: s.model, extra });
 
@@ -169,6 +155,5 @@ export function errorText(e: unknown): string {
   if (e instanceof Anthropic.BadRequestError) return `Request rejected: ${e.message}`;
   if (e instanceof Anthropic.APIConnectionError) return "Could not reach the Claude API. Check your connection.";
   if (e instanceof z.ZodError) return "The JSON did not match the card format.";
-  if (e instanceof SyntaxError) return "That is not valid JSON.";
   return e instanceof Error ? e.message : String(e);
 }

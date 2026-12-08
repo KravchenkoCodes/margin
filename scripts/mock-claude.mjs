@@ -1,5 +1,4 @@
 // Local stand-in for the Claude Messages API (streaming), for testing card generation without a key or cost.
-// Usage: node scripts/mock-claude.mjs [port]   then run the app with VITE_ANTHROPIC_BASE_URL=http://localhost:8787
 import http from "node:http";
 
 export const SAMPLE_DECK = {
@@ -68,10 +67,4 @@ export function startMock(port = 8787, mode = "ok") {
   server.mode = mode;
   server.requests = requests;
   return new Promise((r) => server.listen(port, () => r(server)));
-}
-
-if (process.argv[1]?.endsWith("mock-claude.mjs")) {
-  const s = await startMock(Number(process.argv[2] ?? 8787));
-  s.delay = 60; // visible streaming progress in the UI
-  console.log(`mock Claude API on http://localhost:${s.address().port}`);
 }

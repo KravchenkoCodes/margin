@@ -12,7 +12,6 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 
 const DIST = path.join(__dirname, "..", "dist");
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com";
-const DEV_URL = process.env.RECALL_DEV_URL; // e.g. http://localhost:5199 for hot reload while developing
 
 function claudeBin() {
   const local = path.join(os.homedir(), ".local", "bin", process.platform === "win32" ? "claude.exe" : "claude");
@@ -92,7 +91,7 @@ function createWindow() {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: "deny" };
   });
-  win.loadURL(DEV_URL || "app://recall/");
+  win.loadURL("app://recall/");
 }
 
 app.whenReady().then(() => {

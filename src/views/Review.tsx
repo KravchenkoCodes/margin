@@ -106,7 +106,7 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
     del: () => { onChange("Delete", [], [card.id]); setToast("Card deleted. Ctrl+Z to undo."); next(); },
   };
 
-  // Ask Claude: highlighted text goes straight to the panel, otherwise draw a box first (desktop only).
+  // Ask Claude: highlighted text goes straight to the panel, otherwise draw a box first.
   const cardEl = useRef<HTMLElement>(null);
   const [boxing, setBoxing] = useState(false);
   const [asking, setAsking] = useState<{ context: string; deck: string; sel: Selection } | null>(null);
@@ -118,13 +118,13 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
   const startAsk = () => {
     const picked = window.getSelection();
     const text = picked && !picked.isCollapsed && cardEl.current?.contains(picked.anchorNode) ? picked.toString().trim() : "";
-    if (text || !desktop) openAsk(text ? { text } : {});
+    if (text) openAsk({ text });
     else setBoxing(true);
   };
   const captureBox = async (box: Box) => {
     setBoxing(false);
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); // let the dimming disappear first
-    openAsk({ image: await desktop!.capture(box).catch(() => undefined) });
+    openAsk({ image: await desktop.capture(box).catch(() => undefined) });
   };
 
   useEffect(() => {
