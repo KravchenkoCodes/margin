@@ -29,7 +29,7 @@ Last updated: 2026-12-08
 - **8 Dec, cloze reveal** (branch `claude/cranky-shamir-d8dcca`): Review fills the answer into the `[...]` blank instead of repeating the sentence below. 59 tests, build clean, checked in Electron. Installer rebuilt in this worktree's `release/`.
 
 ## In progress
-- Cloze reveal is committed on `claude/cranky-shamir-d8dcca`, not yet merged into `main`.
+- Nothing. Everything is committed and merged into `main`.
 
 ## Next steps
 - Import a real Anki deck.
