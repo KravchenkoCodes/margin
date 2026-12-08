@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cloze, fromAnki, toText } from "./anki";
+import { cloze, fillCloze, fromAnki, toText } from "./anki";
 import { instantiate } from "./engine";
 
 const require = createRequire(import.meta.url);
@@ -137,6 +137,13 @@ describe("Anki import", () => {
     expect(text).toContain("[image]");
     const t = { vars: [], constraints: [], variants: [{ question: text, answer: "", solution: "" }] };
     expect(instantiate(t).question).toBe(text);
+  });
+
+  it("fills cloze blanks into the question, keeping extra text separate", () => {
+    expect(fillCloze("k = [...].", "k = **EA/L**.")).toEqual({ filled: "k = **EA/L**.", extra: "" });
+    expect(fillCloze("[unit] × [...] (V)", "**Volts** × **ohms** (V)\nOhm's law")).toEqual({ filled: "**Volts** × **ohms** (V)", extra: "Ohm's law" });
+    expect(fillCloze("What is [x]?", "A variable")).toBeNull();
+    expect(fillCloze("Solve \\[x\\]", "Solve \\[x\\]")).toBeNull();
   });
 
   it("handles nested clozes", () => {

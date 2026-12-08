@@ -63,6 +63,15 @@ export function cloze(s: string, n: number, reveal: boolean): string {
   return out + open.map((c) => c.body).join("");
 }
 
+/** If `answer` is `question` with every [...] (or [hint]) filled in bold, split it into that sentence and any extra text. */
+export function fillCloze(question: string, answer: string): { filled: string; extra: string } | null {
+  const parts = question.split(/(?<!\\)\[[^\]\n]*\]/); // not \[ : that opens display maths
+  if (parts.length < 2) return null;
+  const literal = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const filled = answer.match(new RegExp(`^${literal.join("\\*\\*[\\s\\S]+?\\*\\*")}(?=\\n|$)`))?.[0];
+  return filled === undefined ? null : { filled, extra: answer.slice(filled.length).trim() };
+}
+
 /** Fill an Anki card template: {{Field}}, {{filter:Field}}, {{#Field}}..{{/Field}}, {{^Field}}..{{/Field}}. */
 function fill(tpl: string, fields: Map<string, string>, n: number, reveal: boolean): string {
   const filled = (name: string) => !!fields.get(name.trim())?.trim();

@@ -26,13 +26,15 @@ Last updated: 2026-12-08
 - **8 Dec, Anki import** (Settings > Data): decks, subdecks, templates, cloze, tags, flags, suspended, scheduling, history; re-import adds only new cards. 58 tests; checked in Electron with a hand-made file in Anki's current format. Not tried with a real Anki export. Images/audio show as `[image]`/`[audio]`.
 - Roadmap + publishing notes: `docs/roadmap.md`.
 
+- **8 Dec, cloze reveal** (branch `claude/cranky-shamir-d8dcca`): Review fills the answer into the `[...]` blank instead of repeating the sentence below. 59 tests, build clean, checked in Electron. Installer rebuilt in this worktree's `release/`.
+
 ## In progress
-- Nothing. Everything is committed and merged into `main`.
+- Cloze reveal is committed on `claude/cranky-shamir-d8dcca`, not yet merged into `main`.
 
 ## Next steps
 - Import a real Anki deck.
 - Before publishing: see `docs/roadmap.md` section 1 (Claude plan login terms, licence notices, name).
-- Install `release/Recall Setup 0.1.0.exe` from the `kind-austin-e58016` worktree.
+- Install `release/Recall Setup 0.1.0.exe` from the `cranky-shamir-d8dcca` worktree.
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
 - Make cards from a real lecture PDF with Opus.

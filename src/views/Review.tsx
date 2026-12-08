@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktop } from "../ai";
+import { fillCloze } from "../anki";
 import { cardContext, type Selection } from "../ask";
 import type { Change, Undo } from "../App";
 import { addTag, hasTag, removeTag } from "../cards";
@@ -179,7 +180,8 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
   }
 
   const v = inst?.v;
-  const kind = card.srs.state === State.New ? "new" : card.srs.state === State.Review ? "due" : "learn";
+  const filled = v && !("error" in v) ? fillCloze(v.question, v.answer) : null; // cloze: the answer goes into the blank
+  const kind =card.srs.state === State.New ? "new" : card.srs.state === State.Review ? "due" : "learn";
   const marked = hasTag(card.tags, "marked");
   const total = doneToday + q.queue.length;
   return (
@@ -248,11 +250,11 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
             <>
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div key={(v as Instance).seed} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  <Rich className="question" text={v.question} />
+                  <Rich className="question" text={revealed && filled ? filled.filled : v.question} />
                 </motion.div>
               </AnimatePresence>
               <AnimatePresence initial={false}>
-                {revealed && (
+                {revealed && (!filled || filled.extra || v.solution) && (
                   <motion.div
                     className="answer-wrap"
                     initial={{ height: 0, opacity: 0 }}
@@ -261,7 +263,7 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
                     transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
                   >
                     <div className="divider" />
-                    <Rich className="answer" text={v.answer} />
+                    <Rich className="answer" text={filled ? filled.extra : v.answer} />
                     {v.solution && <Rich className="solution" text={v.solution} />}
                   </motion.div>
                 )}
