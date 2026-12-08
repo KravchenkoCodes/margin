@@ -242,7 +242,8 @@ input.invalid { border-color: var(--again) !important; }
 .progress div { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.35s var(--ease); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px 32px 34px; min-height: 280px; }
 .card.flagged { box-shadow: var(--shadow), inset 4px 0 0 var(--flag); }
-.card-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 -14px 20px 0; flex-wrap: wrap; }
+.card-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 -14px 20px 0; }
+.card-head .chip { min-width: 0; }
 .question { font-size: 1.26rem; line-height: 1.6; }
 .question .katex { font-size: 1.12em; }
 .answer-wrap { overflow: hidden; }
@@ -257,7 +258,7 @@ input.invalid { border-color: var(--again) !important; }
 .grade-label { font-weight: 650; color: var(--g); }
 .grade-time { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .grade kbd { position: absolute; top: 6px; right: 8px; font-size: 0.6rem; border: 0; }
-@media (max-width: 520px) { .grade kbd { display: none; } .card { padding: 14px 16px 22px; } .grades { gap: 6px; } }
+@media (max-width: 520px) { kbd, .desk-only { display: none; } .card { padding: 14px 16px 22px; } .grades { gap: 6px; } }
 
 .empty { text-align: center; padding: 64px 20px; }
 .empty h2 { margin: 18px 0 6px; font-weight: 650; letter-spacing: -0.01em; }
@@ -404,7 +405,7 @@ th.col-due, th.col-ivl, th.col-d, th.col-reps, th.col-lapses, th.col-created { t
 .field > span, .setting-row > div > span, .setting-row > span { font-weight: 560; font-size: 0.92rem; }
 .field > span small { font-weight: 400; margin-left: 6px; }
 .field input[type="number"], .setting-row input[type="number"] { width: 110px !important; }
-.setting-row > div:first-child { flex: 1; min-width: 200px; }
+.setting-row > div:first-child, .setting-row > span { flex: 1 1 0; min-width: 150px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-height: 34px; }
 .setting-row > div:first-child { display: flex; flex-direction: column; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }

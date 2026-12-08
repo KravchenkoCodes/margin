@@ -85,7 +85,7 @@ export function DeckList({ cards, logs, settings, names, counts, collapsed, togg
       </div>
       <p className="muted small center">
         Studied {today.length} card{today.length === 1 ? "" : "s"} in {mins} minute{mins === 1 ? "" : "s"} today
-        {streak > 0 && ` · ${streak} day streak`}. Double-click a deck to study it.
+        {streak > 0 && ` · ${streak} day streak`}.<span className="desk-only"> Double-click a deck to study it.</span>
       </p>
     </div>
   );
