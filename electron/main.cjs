@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { claudeArgs } = require("./claude-args.cjs");
+const { readApkg } = require("./anki.cjs");
 
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
@@ -71,6 +72,11 @@ async function runClaude(req, extraArgs, pick) {
 
 ipcMain.handle("claude:generate", (_e, req) => runClaude(req, ["--json-schema", String(req.schema)], (o) => o.structured_output));
 ipcMain.handle("claude:ask", (_e, req) => runClaude(req, [], (o) => o.result));
+
+ipcMain.handle("anki:read", (_e, bytes) => {
+  try { return { ok: true, data: readApkg(bytes) }; }
+  catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
 
 // Screenshot of the boxed area of this window only. The box arrives in CSS pixels.
 ipcMain.handle("app:capture", async (e, box) => {

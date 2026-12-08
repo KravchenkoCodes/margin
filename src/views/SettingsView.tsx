@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { desktop } from "../ai";
+import { fromAnki, type AnkiData } from "../anki";
 import { readBackup } from "../cards";
 import { IDownload, IPlus, IUpload } from "../icons";
 import { parseParams, parseSteps } from "../srs";
@@ -47,13 +48,15 @@ function TextSetting({ value, onSave, valid, label, wide }: { value: string; onS
 }
 const stepsOk = (v: string) => !v.trim() || parseSteps(v).length === v.trim().split(/[\s,]+/).length;
 
-export function SettingsView({ settings, setSettings, cards, logs, onImport, onAddStarter }: {
+export function SettingsView({ settings, setSettings, cards, logs, onImport, onAnki, onAddStarter }: {
   settings: Settings; setSettings: (s: Settings) => void; cards: CardData[]; logs: ReviewLog[];
-  onImport: (c: CardData[], l: ReviewLog[]) => void; onAddStarter: () => void;
+  onImport: (c: CardData[], l: ReviewLog[]) => void; onAnki: (c: CardData[], l: ReviewLog[]) => number; onAddStarter: () => void;
 }) {
   const [showKey, setShowKey] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const ankiRef = useRef<HTMLInputElement>(null);
+  const [anki, setAnki] = useState<string | null>(null);
   const up = (p: Partial<Settings>) => setSettings({ ...settings, ...p });
 
   const exportAll = () => {
@@ -71,6 +74,26 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
       setErr(null);
       if (window.confirm(`Replace your ${cards.length} cards and review history with the ${d.cards.length} cards in this file?`)) onImport(d.cards, d.logs);
     } catch (e) {
+      setErr(`Import failed: ${(e as Error).message}`);
+    }
+  };
+
+  const importAnki = async (f: File) => {
+    setErr(null);
+    setAnki("Reading the Anki file…");
+    try {
+      const r = await desktop.readApkg(await f.arrayBuffer());
+      if (!r.ok) throw new Error(r.error);
+      const d = fromAnki(r.data as AnkiData);
+      const added = onAnki(d.cards, d.logs);
+      setAnki([
+        `Imported ${added} card${added === 1 ? "" : "s"}.`,
+        d.cards.length > added && `${d.cards.length - added} already here.`,
+        d.skipped && `${d.skipped} empty or damaged, skipped.`,
+        d.media && `${d.media} use images or audio, which are not supported yet.`,
+      ].filter(Boolean).join(" "));
+    } catch (e) {
+      setAnki(null);
       setErr(`Import failed: ${(e as Error).message}`);
     }
   };
@@ -224,9 +247,12 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
         <div className="row wrap">
           <Button icon={<IDownload size={16} />} onClick={exportAll}>Export backup</Button>
           <Button icon={<IUpload size={16} />} onClick={() => fileRef.current?.click()}>Import backup</Button>
+          <Button icon={<IUpload size={16} />} onClick={() => ankiRef.current?.click()}>Import Anki deck</Button>
+          <input ref={ankiRef} type="file" accept=".apkg,.colpkg" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importAnki(f); }} />
           <Button variant="ghost" icon={<IPlus size={16} />} onClick={onAddStarter}>Add starter decks</Button>
           <input ref={fileRef} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importAll(f); }} />
         </div>
+        {anki && <p className="muted small" role="status">{anki}</p>}
         {err && <div className="error-box">{err}</div>}
       </section>
     </div>

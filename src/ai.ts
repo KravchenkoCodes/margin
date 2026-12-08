@@ -121,17 +121,18 @@ export async function generate(
 }
 
 /** Bridge to the Electron main process (electron/preload.cjs). Only unit tests run without it. */
-type Desktop = {
+export type Desktop = {
   claudeStatus(): Promise<{ ok: boolean; version?: string; error?: string }>;
   generate(r: { system: string; schema: string; prompt: string; model: string; pdfBase64?: string; imageBase64?: string }): Promise<Reply>;
   ask(r: { system: string; prompt: string; model: string; imageBase64?: string }): Promise<Reply>;
   capture(rect: { x: number; y: number; width: number; height: number }): Promise<string>;
+  readApkg(bytes: ArrayBuffer): Promise<Reply>;
 };
 type Reply = { ok: true; data: unknown } | { ok: false; error: string };
 export const desktop = (globalThis as unknown as { desktop: Desktop }).desktop;
 
 /** Runs the local Claude Code CLI, which uses the Claude plan you are logged in with. */
-export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge = desktop) {
+export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge: Pick<Desktop, "generate"> = desktop) {
   const boxed = src.kind === "image" ? "The part the student boxed is the image selection.png in the current folder. Open it with the Read tool.\n" : "";
   const prompt = src.kind === "pdf"
     ? `The lecture "${src.name}" is the file lecture.pdf in the current folder. Read all of it with the Read tool (page ranges if long).\n${USER(opts.extra)}`

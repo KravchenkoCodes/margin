@@ -114,6 +114,7 @@ export default function App() {
       return [...kept, ...last.before.filter((c) => !have.has(c.id))];
     });
     if (last.logAt) setLogs((ls) => ls.filter((l) => l.at !== last.logAt));
+    if (added.size) setLogs((ls) => ls.filter((l) => !added.has(l.cardId))); // history imported with the cards
     setUndo((u) => u.slice(0, -1));
     setToast(`Undid ${last.label.toLowerCase()}`);
     return last;
@@ -135,6 +136,17 @@ export default function App() {
     change(add.length === 1 ? "Add card" : `Add ${add.length} cards`, add);
     setToast(`Added ${add.length} card${add.length === 1 ? "" : "s"}`);
   }, [change]);
+
+  /** Adds only cards not imported before, so progress made in Recall is never overwritten. */
+  const importAnki = (add: CardData[], history: ReviewLog[]) => {
+    const have = new Set(cardsRef.current!.map((c) => c.id));
+    const fresh = add.filter((c) => !have.has(c.id));
+    if (!fresh.length) return 0;
+    const ids = new Set(fresh.map((c) => c.id));
+    change("Anki import", fresh);
+    setLogs((ls) => [...ls, ...history.filter((l) => ids.has(l.cardId))]);
+    return fresh.length;
+  };
 
   const onRate = useCallback((c: CardData, g: Grade, ms: number) => {
     const r = rate(c, g, settings);
@@ -339,6 +351,7 @@ export default function App() {
                 cards={cards}
                 logs={logs}
                 onImport={(c, l) => { setCards(c); setLogs(l); setUndo([]); setToast(`Imported ${c.length} cards`); }}
+                onAnki={importAnki}
                 onAddStarter={() => {
                   const have = new Set(cards.map((c) => `${c.deck}/${c.title}`));
                   const missing = SEED.filter((d) => !have.has(`${d.deck}/${d.title}`));

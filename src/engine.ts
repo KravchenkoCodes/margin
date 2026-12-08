@@ -167,7 +167,8 @@ export function checkTemplate(t: Template, runs = 25): string | null {
     try {
       const inst = instantiate(t, 1000 + i, i % Math.max(1, t.variants.length));
       const all = inst.question + inst.answer + inst.solution;
-      if (/\bNaN\b|undefined|Infinity/.test(all)) return `Produced NaN/undefined/Infinity (seed ${1000 + i})`;
+      // Only generated values can be broken; plain text (e.g. imported cards) may say "undefined".
+      if (JSON.stringify(t.variants).includes("{{") && /\bNaN\b|undefined|Infinity/.test(all)) return `Produced NaN/undefined/Infinity (seed ${1000 + i})`;
     } catch (e) {
       return (e as Error).message;
     }

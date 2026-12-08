@@ -1,6 +1,6 @@
 // "Ask Claude" about a highlight or a boxed part of the screen. Same routes as card making: API key, else the Claude plan.
 import Anthropic from "@anthropic-ai/sdk";
-import { desktop, type Source } from "./ai";
+import { desktop, type Desktop, type Source } from "./ai";
 import type { Model } from "./types";
 
 export const ASK_SYSTEM = `You are a tutor for a university engineering student who is reviewing flashcards.
@@ -50,7 +50,7 @@ export function cardSource(context: string, sel: Selection, history: Turn[]): So
 
 export const CARD_FOCUS = "Only the part the student selected and asked about. Make 1 to 4 cards, not more, and do not copy the original card.";
 
-export async function ask(req: AskRequest, s: { apiKey: string; model: Model }, bridge = desktop, baseURL?: string): Promise<string> {
+export async function ask(req: AskRequest, s: { apiKey: string; model: Model }, bridge: Pick<Desktop, "ask"> = desktop, baseURL?: string): Promise<string> {
   // Explanations should be quick and light on the plan, so never Opus.
   const model: Model = s.model === "claude-haiku-5-5" ? s.model : "claude-sonnet-5-5";
   const image = req.sel.image;

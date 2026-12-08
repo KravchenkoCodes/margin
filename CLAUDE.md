@@ -16,13 +16,16 @@ Spaced repetition for STEM: each card is a question *generator* (random values +
 - `src/srs.ts` - ts-fsrs wrapper, Anki-style daily queue (per-deck limits, day start hour, bury, leeches, set due).
 - `src/search.ts` - Anki search syntax for Browse and custom study. `src/stats.ts` - Stats screen numbers.
 - All card edits go through `change()` in `App.tsx` so Ctrl+Z can undo them.
-- `src/ai.ts` - Claude card generation (beta stream, structured output via zod, refusal fallback) (API key) or via the plan.
+- `src/ai.ts` - Claude card generation (beta stream, structured output via zod, refusal fallback) with an API key; the plan route is `generateViaPlan`.
 - `src/ask.ts` + `src/views/Ask.tsx` - Ask Claude (Q in Review): highlight or box -> explain, follow-ups, flashcards. Box capture is `app:capture`.
 - `electron/claude-args.cjs` - CLI flags. Never add `--allowedTools Read`: it lets Claude read any file on the PC.
-- `src/lectures.ts` - File System Access API folder watching .
+- `src/lectures.ts` - File System Access API folder watching.
+- `electron/anki.cjs` reads `.apkg`/`.colpkg` (zip + SQLite, no dependencies); `src/anki.ts` turns it into cards. Anki's code is AGPL: never copy it.
 - `src/db.ts` - IndexedDB key-value store. All data is local to the app.
 - `electron/main.cjs` - desktop shell: serves `dist` on `app://recall/` (with CSP), and runs `claude -p` (Claude Code CLI, user's plan login, Read tool only, temp dir) for card generation. `preload.cjs` exposes `window.desktop`. Renderer side: `generateViaPlan`/`makeCards` in `ai.ts` (API key wins if set).
 - `src/views/*` - Decks, Review, Browse (+ CardDetail editor), Create, Stats, Settings.
+
+Roadmap and publishing/legal notes: `docs/roadmap.md`.
 
 ## Conventions
 - No CSS framework; tokens in `src/styles.css`. Icons are hand-drawn in `src/icons.tsx`.

@@ -23,10 +23,15 @@ Last updated: 2026-12-08
 
 - **8 Dec, desktop only** (branch `claude/kind-austin-e58016`): web version removed (dev server, browser fallbacks, copy-prompt flow, `.claude/launch.json`). 53 tests, tsc + build clean; installer rebuilt; packaged app opened all pages with no console errors.
 
+- **8 Dec, Anki import** (Settings > Data): decks, subdecks, templates, cloze, tags, flags, suspended, scheduling, history; re-import adds only new cards. 58 tests; checked in Electron with a hand-made file in Anki's current format. Not tried with a real Anki export. Images/audio show as `[image]`/`[audio]`.
+- Roadmap + publishing notes: `docs/roadmap.md`.
+
 ## In progress
-- Nothing. Desktop-only change is committed and merged into `main`.
+- Nothing. Everything is committed and merged into `main`.
 
 ## Next steps
+- Import a real Anki deck.
+- Before publishing: see `docs/roadmap.md` section 1 (Claude plan login terms, licence notices, name).
 - Install `release/Recall Setup 0.1.0.exe` from the `kind-austin-e58016` worktree.
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
