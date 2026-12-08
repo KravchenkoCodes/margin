@@ -12,6 +12,15 @@ export interface Template {
   vars: { name: string; expr: string }[];
   constraints: string[];
   variants: Variant[];
+  /** LeetCode-style coding problem: the user writes `fn`, which runs against the tests (JS only). */
+  code?: CodeTask;
+}
+export interface CodeTask {
+  /** Function the tests call, e.g. "twoSum". */
+  fn: string;
+  starter: string;
+  /** `input` is a JSON array of arguments, `output` the expected JSON value. */
+  tests: { input: string; output: string }[];
 }
 
 export interface CardData {
@@ -56,13 +65,27 @@ export type Model = "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5"
 
 export const THEMES = ["red", "orange", "yellow", "green", "blue", "indigo", "violet"] as const;
 
+export type ThemeToken = "bg" | "side" | "panel" | "panel-2" | "hover" | "line" | "line-2" | "text" | "muted" | "accent";
+/** A full-app colour theme (preset, user-made or imported). Colours are #rrggbb. */
+export interface Theme {
+  id: string;
+  name: string;
+  dark: boolean;
+  colors: Record<ThemeToken, string>;
+  font?: string;
+}
+
 export interface Settings {
   apiKey: string;
   model: Model;
   retention: number;
   newPerDay: number;
   autoGenerate: boolean;
+  /** Accent of the built-in Recall look. */
   theme: (typeof THEMES)[number];
+  /** "recall" (built-in, uses theme + mode) or the id of a preset or custom full theme. */
+  look: string;
+  customThemes: Theme[];
   mode: "dark" | "light" | "system";
   textSize: "s" | "m" | "l";
   serif: boolean;
@@ -99,6 +122,8 @@ export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 20,
   autoGenerate: false,
   theme: "blue",
+  look: "recall",
+  customThemes: [],
   mode: "light",
   textSize: "m",
   serif: false,

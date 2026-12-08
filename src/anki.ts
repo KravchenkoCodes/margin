@@ -4,7 +4,7 @@ import type { CardData, ReviewLog } from "./types";
 
 export type AnkiData = {
   crt: number; // collection creation, epoch seconds: review due dates count days from here
-  models: Record<string, { name: string; cloze: boolean; fields: string[]; templates: { q: string; a: string }[] }>;
+  models: Record<string, { name: string; cloze: boolean; css?: string; fields: string[]; templates: { q: string; a: string }[] }>;
   decks: Record<string, string>;
   notes: { id: number; mid: number; tags: string; flds: string }[];
   cards: { id: number; nid: number; did: number; ord: number; type: number; queue: number; due: number; ivl: number; factor: number; reps: number; lapses: number; odue: number; odid: number; flags: number; data: string }[];

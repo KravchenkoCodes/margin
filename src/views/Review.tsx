@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { CodePad } from "./CodePad";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktop } from "../ai";
 import { fillCloze } from "../anki";
@@ -9,7 +10,7 @@ import { instantiate, type Instance } from "../engine";
 import { IAsk, IBack, ICheck, IDice, IEye, IFlag, IMore, IStar, IUndo } from "../icons";
 import { buildQueue, bury, dayStart, forget, interval, preview, Rating, setDue, State, type Grade } from "../srs";
 import { FLAGS, type CardData, type ReviewLog, type Settings } from "../types";
-import { Button, Empty, FLAG_COLOURS, FlagDot, Menu, Prompt, Rich, spring } from "../ui";
+import { Button, Empty, FLAG_COLOURS, FlagDot, Menu, Prompt, Rich } from "../ui";
 import { AskPanel, BoxSelect, type Box } from "./Ask";
 import { CardDetail } from "./CardDetail";
 
@@ -203,16 +204,12 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
         <div style={{ width: `${(100 * doneToday) / total}%` }} />
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.article
+      {/* No exit animation: the next card appears the moment you answer (a 90 ms CSS fade at most). */}
+      <article
           ref={cardEl}
           key={inst?.id ?? "x"}
-          className={`card ${card.flag ? "flagged" : ""}`}
+          className={`card card-in ${card.flag ? "flagged" : ""}`}
           style={card.flag ? ({ "--flag": FLAG_COLOURS[card.flag] } as React.CSSProperties) : undefined}
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -16, scale: 0.98 }}
-          transition={spring}
         >
           <div className="card-head">
             <span className="chip">{card.deck.split("::").join(" / ")} · {card.topic}</span>
@@ -223,9 +220,9 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
               <IAsk size={18} />
             </button>
             {!revealed && (
-              <motion.button whileTap={{ scale: 0.9, rotate: -20 }} className="icon-btn" title="New numbers (R)" aria-label="New numbers" onClick={reroll}>
+              <button className="icon-btn" title="New numbers (R)" aria-label="New numbers" onClick={reroll}>
                 <IDice size={18} />
-              </motion.button>
+              </button>
             )}
             <Menu label="Flag" button={<IFlag size={18} style={card.flag ? { color: FLAG_COLOURS[card.flag] } : undefined} />} items={
               FLAGS.slice(1).map((name, i) => ({ label: name, kbd: `Ctrl+${i + 1}`, icon: <FlagDot flag={i + 1} />, onClick: () => actions!.flag(i + 1) }))
@@ -248,58 +245,37 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
             <div className="error-box">This card's template has an error: {v.error}. Press E to fix it.</div>
           ) : v ? (
             <>
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div key={(v as Instance).seed} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  <Rich className="question" text={revealed && filled ? filled.filled : v.question} />
-                </motion.div>
-              </AnimatePresence>
-              <AnimatePresence initial={false}>
-                {revealed && (!filled || filled.extra || v.solution) && (
-                  <motion.div
-                    className="answer-wrap"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
-                  >
-                    <div className="divider" />
-                    <Rich className="answer" text={filled ? filled.extra : v.answer} />
-                    {v.solution && <Rich className="solution" text={v.solution} />}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <Rich className="question" text={revealed && filled ? filled.filled : v.question} />
+              {card.template.code && <CodePad task={card.template.code} />}
+              {revealed && (!filled || filled.extra || v.solution) && (
+                <div className="answer-wrap">
+                  <div className="divider" />
+                  <Rich className="answer" text={filled ? filled.extra : v.answer} />
+                  {v.solution && <Rich className="solution" text={v.solution} />}
+                </div>
+              )}
             </>
           ) : null}
-        </motion.article>
-      </AnimatePresence>
+      </article>
 
       <div className="actions">
-        <AnimatePresence mode="wait" initial={false}>
           {!revealed ? (
-            <motion.div key="show" className="row center" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+            <div className="row center">
               <Button variant="primary" className="wide" icon={<IEye size={18} />} onClick={() => setRevealed(true)}>
                 Show answer {settings.hints && <kbd>Space</kbd>}
               </Button>
-            </motion.div>
+            </div>
           ) : (
-            <motion.div key="rate" className="grades" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-              {GRADES.map(({ g, label, cls }, i) => (
-                <motion.button
-                  key={g}
-                  className={`grade ${cls}`}
-                  whileTap={{ scale: 0.95 }}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0, transition: { ...spring, delay: i * 0.03 } }}
-                  onClick={() => doRate(g)}
-                >
+            <div className="grades">
+              {GRADES.map(({ g, label, cls }) => (
+                <button key={g} className={`grade ${cls}`} onClick={() => doRate(g)}>
                   {settings.showIntervals && <span className="grade-time">{times ? interval(times[g]) : ""}</span>}
                   <span className="grade-label">{label}</span>
                   {settings.hints && <kbd>{g}</kbd>}
-                </motion.button>
+                </button>
               ))}
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </div>
 
       {boxing && <BoxSelect onBox={captureBox} onWhole={() => openAsk({})} onCancel={() => setBoxing(false)} />}

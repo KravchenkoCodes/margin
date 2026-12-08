@@ -6,9 +6,9 @@ import { get, set } from "./db";
 import { ICreate, IDecks, ILibrary, ISettings, IStats, Logo } from "./icons";
 import * as L from "./lectures";
 import { SEED } from "./seed";
+import { applyTheme, findTheme } from "./themes";
 import { buildQueue, rate, type Grade } from "./srs";
 import { DEFAULT_SETTINGS, type CardData, type ReviewLog, type Settings } from "./types";
-import { spring } from "./ui";
 import { Browse } from "./views/Browse";
 import { Create, GEN0, type GenState } from "./views/Create";
 import { DeckList, DeckOverview, DeckTree, deckNames, type Counts } from "./views/Decks";
@@ -60,18 +60,20 @@ export default function App() {
   const cardsRef = useRef(cards);
   cardsRef.current = cards;
 
-  const { theme, mode, textSize, serif, animations } = settings;
+  const { theme, mode, textSize, serif, animations, look, customThemes } = settings;
   useEffect(() => {
     const light = window.matchMedia("(prefers-color-scheme: light)");
+    const full = findTheme(look, customThemes);
     const apply = () => Object.assign(document.documentElement.dataset, {
       theme, size: textSize, serif: serif ? "on" : "off", motion: animations ? "on" : "off",
-      mode: mode === "system" ? (light.matches ? "light" : "dark") : mode,
+      mode: full ? (full.dark ? "dark" : "light") : mode === "system" ? (light.matches ? "light" : "dark") : mode,
     });
+    applyTheme(full);
     MotionGlobalConfig.skipAnimations = !animations; // reducedMotion alone still animates opacity and height
     apply();
     light.addEventListener("change", apply);
     return () => light.removeEventListener("change", apply);
-  }, [theme, mode, textSize, serif, animations]);
+  }, [theme, mode, textSize, serif, animations, look, customThemes]);
 
   // Load once; first run gets the starter decks.
   useEffect(() => {
@@ -267,7 +269,6 @@ export default function App() {
         <nav className="nav">
           {NAV.map((t) => (
             <button key={t.page} aria-label={t.label} title={t.label} aria-current={navPage === t.page ? "page" : undefined} className={`nav-item ${navPage === t.page ? "active" : ""}`} onClick={() => go({ page: t.page })}>
-              {navPage === t.page && <motion.span layoutId="nav-pill" className="nav-pill" transition={spring} />}
               <t.icon size={18} />
               <span className="nav-label">{t.label}</span>
               {t.page === "decks" && total.n + total.l + total.r > 0 && <span className="badge">{total.n + total.l + total.r}</span>}
@@ -286,15 +287,8 @@ export default function App() {
       </aside>
 
       <main className="main">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={view.page === "deck" ? `deck:${view.deck}` : view.page}
-            className="page"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-          >
+        {/* Pages swap at once (no exit animation to wait for); .page fades in for 120 ms. */}
+        <div key={view.page === "deck" ? `deck:${view.deck}` : view.page} className="page">
             {view.page === "decks" && (
               <DeckList
                 cards={cards} logs={logs} settings={settings} names={names} counts={counts} collapsed={collapsed} toggle={toggle}
@@ -360,13 +354,12 @@ export default function App() {
                 }}
               />
             )}
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </main>
 
       <AnimatePresence>
         {toast && (
-          <motion.div className="toast" initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10 }} transition={spring}>
+          <motion.div className="toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
             {toast}
           </motion.div>
         )}

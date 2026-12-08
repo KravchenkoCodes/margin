@@ -4,8 +4,9 @@ import { fromAnki, type AnkiData } from "../anki";
 import { readBackup } from "../cards";
 import { IDownload, IPlus, IUpload } from "../icons";
 import { parseParams, parseSteps } from "../srs";
-import { DEFAULT_SETTINGS, THEMES, type CardData, type Model, type ReviewLog, type Settings } from "../types";
+import { DEFAULT_SETTINGS, type CardData, type Model, type ReviewLog, type Settings } from "../types";
 import { Button, NumField, Segmented, Toggle } from "../ui";
+import { ThemeSettings } from "./Themes";
 
 const MODELS: { id: Model; label: string; note: string }[] = [
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Best. $0.30-1 a lecture." },
@@ -102,16 +103,7 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
     <div className="settings">
       <section className="panel">
         <h3>Appearance</h3>
-        <Row label="Theme colour">
-          <div className="swatches" role="radiogroup" aria-label="Theme colour">
-            {THEMES.map((t) => (
-              <button key={t} className="swatch" role="radio" aria-checked={settings.theme === t} aria-label={t} title={t} data-theme={t} onClick={() => up({ theme: t })} />
-            ))}
-          </div>
-        </Row>
-        <Row label="Background">
-          <Segmented label="Background" value={settings.mode} onChange={(v) => up({ mode: v })} options={[["dark", "Dark"], ["light", "Light"], ["system", "Match system"]]} />
-        </Row>
+        <ThemeSettings settings={settings} up={up} />
         <Row label="Text size">
           <Segmented label="Text size" value={settings.textSize} onChange={(v) => up({ textSize: v })} options={[["s", "Small"], ["m", "Medium"], ["l", "Large"]]} />
         </Row>

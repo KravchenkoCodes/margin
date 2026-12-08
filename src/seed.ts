@@ -26,6 +26,55 @@ const P = "Physics & Circuits";
 const MAT = "Materials";
 const CS = "Computer Science";
 
+// LeetCode-style problems: write the function, run the tests, then compare with the solution.
+const CODE = CS + "::Coding";
+const js = (...lines: string[]) => "```js\n" + lines.join("\n") + "\n```";
+const problem = (topic: string, title: string, fn: string, args: string, question: string, answer: string, solution: string, tests: [string, string][]): SeedCard => ({
+  deck: CODE, topic, title,
+  template: {
+    vars: [], constraints: [], variants: [{ question, answer, solution }],
+    code: { fn, starter: "function " + fn + "(" + args + ") {\n  \n}\n", tests: tests.map(([input, output]) => ({ input, output })) },
+  },
+});
+
+const CODING: SeedCard[] = [
+  problem("Arrays & hashing", "Two Sum", "twoSum", "nums, target",
+    "Given an array of integers `nums` and an integer `target`, return the indices of the two numbers that add up to `target`, smallest index first. There is exactly one answer and you may not use the same element twice.\n\n**Example:** `nums = [2,7,11,15], target = 9` gives `[0,1]`.\n\n**Constraints:** 2 ≤ n ≤ 10^4. Aim for O(n).",
+    "One pass with a hash map from value to index: for each `x`, check whether `target - x` was already seen. O(n) time, O(n) space.",
+    js("function twoSum(nums, target) {", "  const seen = new Map();", "  for (let i = 0; i < nums.length; i++) {", "    const j = seen.get(target - nums[i]);", "    if (j !== undefined) return [j, i];", "    seen.set(nums[i], i);", "  }", "  return [];", "}"),
+    [["[[2,7,11,15],9]", "[0,1]"], ["[[3,2,4],6]", "[1,2]"], ["[[3,3],6]", "[0,1]"], ["[[-1,-2,-3,-4,-5],-8]", "[2,4]"], ["[[1,5,9,14],23]", "[2,3]"]]),
+  problem("Stacks", "Valid Parentheses", "isValid", "s",
+    "Given a string `s` made only of the characters `( ) [ ] { }`, return `true` if every bracket is closed by the same type, in the right order.\n\n**Example:** `\"()[]\"` gives `true`, `\"(]\"` gives `false`, `\"([)]\"` gives `false`.",
+    "Push opening brackets on a stack; each closing bracket must match the top. Valid only if the stack ends empty. O(n) time and space.",
+    js("function isValid(s) {", "  const pair = { \")\": \"(\", \"]\": \"[\", \"}\": \"{\" };", "  const stack = [];", "  for (const c of s) {", "    if (c in pair) {", "      if (stack.pop() !== pair[c]) return false;", "    } else stack.push(c);", "  }", "  return stack.length === 0;", "}"),
+    [["[\"()\"]", "true"], ["[\"()[]{}\"]", "true"], ["[\"(]\"]", "false"], ["[\"([)]\"]", "false"], ["[\"{[]}\"]", "true"], ["[\"((\"]", "false"], ["[\"]\"]", "false"]]),
+  problem("Sliding window", "Longest substring without repeats", "lengthOfLongestSubstring", "s",
+    "Given a string `s`, return the length of the longest substring with no repeated characters.\n\n**Example:** `\"abcabcbb\"` gives `3` (`\"abc\"`), `\"bbbbb\"` gives `1`.",
+    "Sliding window: remember where each character was last seen and move `left` past a repeat. O(n).",
+    js("function lengthOfLongestSubstring(s) {", "  const last = new Map();", "  let left = 0, best = 0;", "  for (let i = 0; i < s.length; i++) {", "    if (last.get(s[i]) >= left) left = last.get(s[i]) + 1;", "    last.set(s[i], i);", "    best = Math.max(best, i - left + 1);", "  }", "  return best;", "}"),
+    [["[\"abcabcbb\"]", "3"], ["[\"bbbbb\"]", "1"], ["[\"pwwkew\"]", "3"], ["[\"\"]", "0"], ["[\"abba\"]", "2"]]),
+  problem("Binary search", "Binary Search", "search", "nums, target",
+    "Given a sorted array `nums` of distinct integers and a `target`, return the index of `target`, or `-1` if it is not there. It must run in O(log n).\n\n**Example:** `nums = [-1,0,3,5,9,12], target = 9` gives `4`.",
+    "Keep a range `lo..hi`, compare the middle and drop half each step. Loop while `lo <= hi`. O(log n).",
+    js("function search(nums, target) {", "  let lo = 0, hi = nums.length - 1;", "  while (lo <= hi) {", "    const mid = (lo + hi) >> 1;", "    if (nums[mid] === target) return mid;", "    if (nums[mid] < target) lo = mid + 1;", "    else hi = mid - 1;", "  }", "  return -1;", "}"),
+    [["[[-1,0,3,5,9,12],9]", "4"], ["[[-1,0,3,5,9,12],2]", "-1"], ["[[5],5]", "0"], ["[[1,3],3]", "1"], ["[[1,3],0]", "-1"]]),
+  problem("Sorting", "Merge Intervals", "merge", "intervals",
+    "Given `intervals` where `intervals[i] = [start, end]`, merge all overlapping intervals and return them sorted by start.\n\n**Example:** `[[1,3],[2,6],[8,10],[15,18]]` gives `[[1,6],[8,10],[15,18]]`. Touching intervals such as `[1,4]` and `[4,5]` merge.",
+    "Sort by start, then grow the last merged interval while the next one starts at or before its end. O(n log n).",
+    js("function merge(intervals) {", "  const out = [];", "  for (const [s, e] of [...intervals].sort((a, b) => a[0] - b[0])) {", "    const last = out[out.length - 1];", "    if (last && s <= last[1]) last[1] = Math.max(last[1], e);", "    else out.push([s, e]);", "  }", "  return out;", "}"),
+    [["[[[1,3],[2,6],[8,10],[15,18]]]", "[[1,6],[8,10],[15,18]]"], ["[[[1,4],[4,5]]]", "[[1,5]]"], ["[[[1,4],[0,4]]]", "[[0,4]]"], ["[[[1,4],[2,3]]]", "[[1,4]]"]]),
+  problem("Dynamic programming", "Maximum Subarray", "maxSubArray", "nums",
+    "Given an integer array `nums`, return the largest sum of a non-empty contiguous subarray.\n\n**Example:** `[-2,1,-3,4,-1,2,1,-5,4]` gives `6`, from `[4,-1,2,1]`.\n\n**Constraints:** 1 ≤ n ≤ 10^5. Aim for O(n).",
+    "Kadane: the best sum ending here is `max(x, cur + x)`; track the best seen. O(n) time, O(1) space.",
+    js("function maxSubArray(nums) {", "  let cur = nums[0], best = nums[0];", "  for (let i = 1; i < nums.length; i++) {", "    cur = Math.max(nums[i], cur + nums[i]);", "    best = Math.max(best, cur);", "  }", "  return best;", "}"),
+    [["[[-2,1,-3,4,-1,2,1,-5,4]]", "6"], ["[[1]]", "1"], ["[[5,4,-1,7,8]]", "23"], ["[[-3,-1,-2]]", "-1"]]),
+  problem("Dynamic programming", "Climbing Stairs", "climbStairs", "n",
+    "A staircase has `n` steps and you climb 1 or 2 at a time. In how many distinct ways can you reach the top?\n\n**Example:** `n = 3` gives `3` (1+1+1, 1+2, 2+1).\n\n**Constraints:** 1 ≤ n ≤ 45.",
+    "ways(n) = ways(n-1) + ways(n-2), so it is Fibonacci. Keep two variables. O(n) time, O(1) space.",
+    js("function climbStairs(n) {", "  let a = 1, b = 1;", "  for (let i = 2; i <= n; i++) [a, b] = [b, a + b];", "  return b;", "}"),
+    [["[1]", "1"], ["[2]", "2"], ["[3]", "3"], ["[5]", "8"], ["[45]", "1836311903"]]),
+];
+
 export const SEED: SeedCard[] = [
   card(M, "Differentiation", "Product rule",
     [["a", "randint(2,6)"], ["n", "randint(3,6)"], ["k", "randint(2,5)"]], [],
@@ -208,4 +257,5 @@ export const SEED: SeedCard[] = [
       ["What is the largest sorted array binary search can always handle in $ {{floor(log2(n)) + 1}}$ comparisons?",
        "$ {{2^(floor(log2(n)) + 1) - 1}}$", "$k$ comparisons cover $2^k - 1$ elements."],
     ]),
+  ...CODING,
 ];

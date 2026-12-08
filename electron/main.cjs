@@ -106,6 +106,9 @@ app.whenReady().then(() => {
     const file = path.normalize(path.join(DIST, rel === "/" ? "index.html" : rel));
     if (!file.startsWith(DIST + path.sep)) return new Response("Not found", { status: 404 });
     const res = await net.fetch(pathToFileURL(file).toString());
+    // Coding cards run user code here: allow eval, block network and everything else.
+    if (/^runner\.worker-[\w-]+\.js$/.test(path.basename(file)))
+      return new Response(res.body, { headers: { "content-type": "text/javascript", "content-security-policy": "default-src 'none'; script-src 'self' 'unsafe-eval'" } });
     if (!file.endsWith(".html")) return res;
     return new Response(res.body, { headers: { "content-type": "text/html", "content-security-policy": CSP } });
   });

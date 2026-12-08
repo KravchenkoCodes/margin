@@ -59,6 +59,7 @@ function noteTypes(db, col) {
       models[m.id] = {
         name: m.name,
         cloze: proto(m.config)[1] === 1,
+        css: proto(m.config)[3] ?? "",
         fields: fields.filter((f) => f.ntid === m.id).map((f) => f.name),
         templates: templates.filter((t) => t.ntid === m.id).map((t) => { const c = proto(t.config); return { q: c[1] ?? "", a: c[2] ?? "" }; }),
       };
@@ -69,6 +70,7 @@ function noteTypes(db, col) {
       models[m.id] = {
         name: m.name,
         cloze: m.type === 1,
+        css: m.css ?? "",
         fields: [...m.flds].sort(byOrd).map((f) => f.name),
         templates: [...m.tmpls].sort(byOrd).map((t) => ({ q: t.qfmt, a: t.afmt })),
       };

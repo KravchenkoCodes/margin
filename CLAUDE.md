@@ -23,6 +23,8 @@ Spaced repetition for STEM: each card is a question *generator* (random values +
 - `electron/anki.cjs` reads `.apkg`/`.colpkg` (zip + SQLite, no dependencies); `src/anki.ts` turns it into cards. Anki's code is AGPL: never copy it.
 - `src/db.ts` - IndexedDB key-value store. All data is local to the app.
 - `electron/main.cjs` - desktop shell: serves `dist` on `app://recall/` (with CSP), and runs `claude -p` (Claude Code CLI, user's plan login, Read tool only, temp dir) for card generation. `preload.cjs` exposes `window.desktop`. Renderer side: `generateViaPlan`/`makeCards` in `ai.ts` (API key wins if set).
+- `src/themes.ts` - full-app themes (presets, custom, JSON + Anki CSS import, contrast fixing); UI in `views/Themes.tsx`. A theme writes every colour token onto `<html>`; `look: "recall"` keeps the built-in accent + mode.
+- Coding cards: `template.code` (fn, starter, JSON tests). `judge.ts` runs them, inside `runner.worker.ts` (no network/storage, 3 s limit) started by `views/CodePad.tsx`. `main.cjs` gives only the worker file a CSP with `unsafe-eval`; keep it that narrow.
 - `src/views/*` - Decks, Review, Browse (+ CardDetail editor), Create, Stats, Settings.
 
 Roadmap and publishing/legal notes: `docs/roadmap.md`.

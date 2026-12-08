@@ -11,6 +11,10 @@ Free or very cheap: users can bring their own sync server and AI key. A hosted A
 - Claude plan login: ask Anthropic, or ship public builds with API key only (see below).
 - macOS and Linux builds. Code signing.
 
+## 1b. Computer science cards
+- Done: JavaScript coding cards with tests (LeetCode-style statement, example, constraints, starter code).
+- Next: Python via Pyodide (vet it), Claude generates coding cards, custom test input, a code editor with highlighting.
+
 ## 2. Notes
 Typed notes linked to cards first, then handwriting (`next-features.md`).
 
