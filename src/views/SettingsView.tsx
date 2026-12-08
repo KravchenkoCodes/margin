@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { desktop } from "../ai";
 import { readBackup } from "../cards";
 import { IDownload, IPlus, IUpload } from "../icons";
-import { THEMES, type CardData, type Model, type ReviewLog, type Settings } from "../types";
-import { Button, Segmented, Toggle } from "../ui";
+import { parseParams, parseSteps } from "../srs";
+import { DEFAULT_SETTINGS, THEMES, type CardData, type Model, type ReviewLog, type Settings } from "../types";
+import { Button, NumField, Segmented, Toggle } from "../ui";
 
 const MODELS: { id: Model; label: string; note: string }[] = [
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Best. $0.30-1 a lecture." },
@@ -24,17 +25,27 @@ function PlanStatus({ usingKey }: { usingKey: boolean }) {
   );
 }
 
-// Swatch colours mirror the [data-theme] accents in styles.css.
-const SWATCH = { red: "#ff6b6b", orange: "#ff9b42", yellow: "#f7d038", green: "#46d98a", blue: "#6cb6ff", indigo: "#8e95ff", violet: "#c586ff" };
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, note, children }: { label: string; note?: ReactNode; children: ReactNode }) {
   return (
     <div className="setting-row">
-      <span>{label}</span>
+      {note ? <div><span>{label}</span><small className="muted">{note}</small></div> : <span>{label}</span>}
       {children}
     </div>
   );
 }
+
+/** Text setting that only saves when valid (e.g. learning steps), so a half-typed value never reaches the scheduler. */
+function TextSetting({ value, onSave, valid, label, wide }: { value: string; onSave: (v: string) => void; valid: (v: string) => boolean; label: string; wide?: boolean }) {
+  const [v, setV] = useState(value);
+  const ok = valid(v);
+  return (
+    <input
+      aria-label={label} className={`${ok ? "" : "invalid"} ${wide ? "wide-input" : "mid-input"}`} value={v} aria-invalid={!ok}
+      onChange={(e) => setV(e.target.value)} onBlur={() => (ok ? onSave(v.trim()) : setV(value))}
+    />
+  );
+}
+const stepsOk = (v: string) => !v.trim() || parseSteps(v).length === v.trim().split(/[\s,]+/).length;
 
 export function SettingsView({ settings, setSettings, cards, logs, onImport, onAddStarter }: {
   settings: Settings; setSettings: (s: Settings) => void; cards: CardData[]; logs: ReviewLog[];
@@ -71,7 +82,7 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
         <Row label="Theme colour">
           <div className="swatches" role="radiogroup" aria-label="Theme colour">
             {THEMES.map((t) => (
-              <button key={t} className="swatch" role="radio" aria-checked={settings.theme === t} aria-label={t} title={t} style={{ "--c": SWATCH[t] } as React.CSSProperties} onClick={() => up({ theme: t })} />
+              <button key={t} className="swatch" role="radio" aria-checked={settings.theme === t} aria-label={t} title={t} data-theme={t} onClick={() => up({ theme: t })} />
             ))}
           </div>
         </Row>
@@ -87,8 +98,24 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
         <Row label="Animations">
           <Toggle label="Animations" on={settings.animations} onChange={(v) => up({ animations: v })} />
         </Row>
+      </section>
+
+      <section className="panel">
+        <h3>Review screen</h3>
         <Row label="Keyboard hints">
           <Toggle label="Keyboard hints" on={settings.hints} onChange={(v) => up({ hints: v })} />
+        </Row>
+        <Row label="Show next review time above answer buttons">
+          <Toggle label="Show intervals" on={settings.showIntervals} onChange={(v) => up({ showIntervals: v })} />
+        </Row>
+        <Row label="Show remaining card count">
+          <Toggle label="Show counts" on={settings.showCounts} onChange={(v) => up({ showCounts: v })} />
+        </Row>
+        <Row label="Show answer timer">
+          <Toggle label="Show timer" on={settings.showTimer} onChange={(v) => up({ showTimer: v })} />
+        </Row>
+        <Row label="Maximum answer seconds" note="Longer answers count as this much in stats.">
+          <NumField label="Maximum answer seconds" value={settings.maxAnswerSecs} min={5} max={3600} onChange={(v) => up({ maxAnswerSecs: v ?? 60 })} />
         </Row>
       </section>
 
@@ -120,18 +147,80 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
       </section>
 
       <section className="panel">
-        <h3>Study</h3>
+        <h3>Daily limits</h3>
+        <p className="muted small">Defaults for every deck. Override per deck from the deck's Options.</p>
+        <Row label="New cards/day">
+          <NumField label="New cards per day" value={settings.newPerDay} min={0} max={9999} onChange={(v) => up({ newPerDay: v ?? 0 })} />
+        </Row>
+        <Row label="Maximum reviews/day">
+          <NumField label="Maximum reviews per day" value={settings.maxReviewsPerDay} min={0} max={9999} onChange={(v) => up({ maxReviewsPerDay: v ?? 0 })} />
+        </Row>
+      </section>
+
+      <section className="panel">
+        <h3>New cards and lapses</h3>
+        <Row label="Learning steps" note={<>e.g. <code>1m 10m</code>. Units m, h, d.</>}>
+          <TextSetting label="Learning steps" value={settings.learningSteps} valid={stepsOk} onSave={(v) => up({ learningSteps: v })} />
+        </Row>
+        <Row label="Relearning steps" note="Used after you press Again on a review.">
+          <TextSetting label="Relearning steps" value={settings.relearningSteps} valid={stepsOk} onSave={(v) => up({ relearningSteps: v })} />
+        </Row>
+        <Row label="Leech threshold" note="Lapses before a card counts as a leech. 0 turns it off.">
+          <NumField label="Leech threshold" value={settings.leechThreshold} min={0} max={99} onChange={(v) => up({ leechThreshold: v ?? 0 })} />
+        </Row>
+        <Row label="Leech action">
+          <Segmented label="Leech action" value={settings.leechAction} onChange={(v) => up({ leechAction: v })} options={[["tag", "Tag only"], ["suspend", "Suspend card"]]} />
+        </Row>
+      </section>
+
+      <section className="panel">
+        <h3>Display order</h3>
+        <Row label="New card order">
+          <Segmented label="New card order" value={settings.newOrder} onChange={(v) => up({ newOrder: v })} options={[["added", "Order added"], ["random", "Random"]]} />
+        </Row>
+        <Row label="Review order">
+          <Segmented label="Review order" value={settings.reviewOrder} onChange={(v) => up({ reviewOrder: v })} options={[["due", "Due date"], ["retrievability", "Most forgotten first"], ["random", "Random"]]} />
+        </Row>
+        <Row label="New cards vs reviews">
+          <Segmented label="New and review mix" value={settings.newMix} onChange={(v) => up({ newMix: v })} options={[["mix", "Mixed"], ["after", "After reviews"], ["before", "Before reviews"]]} />
+        </Row>
+      </section>
+
+      <section className="panel">
+        <h3>FSRS</h3>
         <label className="field">
-          <span title="Higher means more frequent reviews">Target recall <b>{Math.round(settings.retention * 100)}%</b></span>
-          <input type="range" min={0.8} max={0.97} step={0.01} value={settings.retention} onChange={(e) => up({ retention: Number(e.target.value) })} />
+          <span title="Higher means more frequent reviews">Desired retention <b>{Math.round(settings.retention * 100)}%</b></span>
+          <input type="range" min={0.7} max={0.99} step={0.01} value={settings.retention} onChange={(e) => up({ retention: Number(e.target.value) })} />
         </label>
+        <Row label="Maximum interval" note="Days.">
+          <NumField label="Maximum interval" value={settings.maxInterval} min={1} max={36500} onChange={(v) => up({ maxInterval: v ?? 36500 })} />
+        </Row>
+        <Row label="Fuzz intervals" note="Spreads cards so they don't all fall due on the same day.">
+          <Toggle label="Fuzz" on={settings.fuzz} onChange={(v) => up({ fuzz: v })} />
+        </Row>
         <label className="field">
-          <span>New cards per day</span>
-          <input type="number" min={0} max={200} defaultValue={settings.newPerDay} onChange={(e) => up({ newPerDay: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
+          <span>FSRS parameters <small className="muted">21 numbers, e.g. copied from Anki after optimising. Empty uses the defaults.</small></span>
+          <TextSetting wide label="FSRS parameters" value={settings.fsrsParams} valid={(v) => !v.trim() || !!parseParams(v)} onSave={(v) => up({ fsrsParams: v })} />
         </label>
+      </section>
+
+      <section className="panel">
+        <h3>Scheduling</h3>
+        <Row label="Next day starts at" note="Hour, 0-23. Reviews done after midnight count for the day before.">
+          <NumField label="Next day starts at" value={settings.dayStartHour} min={0} max={23} onChange={(v) => up({ dayStartHour: v ?? 4 })} />
+        </Row>
+        <Row label="Learn ahead limit" note="Minutes. Show learning cards early when nothing else is due.">
+          <NumField label="Learn ahead limit" value={settings.learnAheadMins} min={0} max={1440} onChange={(v) => up({ learnAheadMins: v ?? 20 })} />
+        </Row>
         <Row label="Auto-make cards when a new lecture appears">
           <Toggle label="Auto-make cards" on={settings.autoGenerate} onChange={(v) => up({ autoGenerate: v })} />
         </Row>
+        <div>
+          <Button variant="ghost" className="small" onClick={() => {
+            const keys = ["newPerDay", "maxReviewsPerDay", "learningSteps", "relearningSteps", "maxInterval", "fuzz", "fsrsParams", "leechThreshold", "leechAction", "newOrder", "reviewOrder", "newMix", "dayStartHour", "learnAheadMins", "retention"] as const;
+            if (window.confirm("Restore the default study settings? Deck overrides stay.")) up(Object.fromEntries(keys.map((k) => [k, DEFAULT_SETTINGS[k]])));
+          }}>Restore study defaults</Button>
+        </div>
       </section>
 
       <section className="panel">

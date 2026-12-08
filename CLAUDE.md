@@ -12,19 +12,21 @@ Spaced repetition for STEM: each card is a question *generator* (random values +
 ## Structure
 - `src/engine.ts` - template engine: math.js vars, constraints, `{{expr}}` interpolation, LaTeX formatting. `checkTemplate` validates over many seeds.
 - `src/seed.ts` - starter decks. Every seed card is tested (instantiates + KaTeX parses) in `engine.test.ts`.
-- `src/srs.ts` - ts-fsrs wrapper, daily queue.
+- `src/srs.ts` - ts-fsrs wrapper, Anki-style daily queue (per-deck limits, day start hour, bury, leeches, set due).
+- `src/search.ts` - Anki search syntax for Browse and custom study. `src/stats.ts` - Stats screen numbers.
+- All card edits go through `change()` in `App.tsx` so Ctrl+Z can undo them.
 - `src/ai.ts` - Claude card generation (beta stream, structured output via zod, refusal fallback) + copy-prompt flow.
 - `src/ask.ts` + `src/views/Ask.tsx` - Ask Claude (Q in Review): highlight or box -> explain, follow-ups, flashcards. Box capture is `app:capture` (desktop only).
 - `electron/claude-args.cjs` - CLI flags. Never add `--allowedTools Read`: it lets Claude read any file on the PC.
 - `src/lectures.ts` - File System Access API folder watching (Chromium only).
 - `src/db.ts` - IndexedDB key-value store. All data is local to the browser.
 - `electron/main.cjs` - desktop shell: serves `dist` on `app://recall/` (with CSP), and runs `claude -p` (Claude Code CLI, user's plan login, Read tool only, temp dir) for card generation. `preload.cjs` exposes `window.desktop`. Renderer side: `generateViaPlan`/`makeCards` in `ai.ts` (API key wins if set).
-- `src/views/*` - Review, Library (+ CardDetail editor), Create, Settings.
+- `src/views/*` - Decks, Review, Browse (+ CardDetail editor), Create, Stats, Settings.
 
 ## Conventions
 - No CSS framework; tokens in `src/styles.css`. Icons are hand-drawn in `src/icons.tsx`.
-- Design: sharp corners, hairline rules instead of boxes, no uppercase eyebrow labels, minimal helper text.
-- Themes: `[data-theme]` accents in `styles.css` are mirrored by `SWATCH` in `SettingsView.tsx`; keep text at 4.5:1 in dark and light.
+- Design: quiet sidebar, rounded study surfaces, subtle borders, one theme accent.
+- Themes: the app and Settings swatches share the `[data-theme]` accents in `styles.css`. Keep text at 4.5:1 in dark and light.
 - Logo path lives in `icons.tsx`, `index.html` (favicon) and `build/icon.svg` (source of `icon.png`).
 - Overlays must portal to `document.body` (the animated page wrapper traps `position: fixed`).
 - Seed strings are plain JSON-style strings with `\\` for LaTeX backslashes; don't use template literals (`${{` breaks).

@@ -78,3 +78,18 @@ export const IDownload = (p: P) => (
 export const IFile = (p: P) => (
   <svg {...base(p)}><path d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2z" /><path d="M14 3.5V8h4.5M8.5 13h7M8.5 16.5h5" /></svg>
 );
+export const IFlag = (p: P) => <svg {...base(p)}><path d="M6 20.5V4.5M6 5h11l-2.5 4L17 13H6" /></svg>;
+export const IStar = (p: P) => <svg {...base(p)}><path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1-3.8-3.6 5.2-.8z" /></svg>;
+export const IMore = (p: P) => (
+  <svg {...base(p)}><circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" /></svg>
+);
+export const IInfo = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.1" /></svg>;
+export const IStats = (p: P) => <svg {...base(p)}><path d="M4.5 19.5h15M7 16v-4M11 16V7M15 16v-6M19 16V9" /></svg>;
+export const IDecks = (p: P) => (
+  <svg {...base(p)}><rect x="4" y="9" width="16" height="11" rx="2.5" /><path d="M6.5 6h11M9 3.5h6" /></svg>
+);
+export const IChevron = (p: P) => <svg {...base(p)}><path d="M9.5 6l6 6-6 6" /></svg>;
+export const IBack = (p: P) => <svg {...base(p)}><path d="M14.5 6l-6 6 6 6" /></svg>;
+export const IMoon = (p: P) => <svg {...base(p)}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" /></svg>;
+export const ITag = (p: P) => <svg {...base(p)}><path d="M4 4.5h7l8.5 8.5-6.5 6.5L4.5 11z" /><circle cx="8.3" cy="8.8" r="1.1" fill="currentColor" stroke="none" /></svg>;
+export const IClock = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>;

@@ -1,25 +1,36 @@
 import { AnimatePresence, motion, MotionConfig, MotionGlobalConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canGenerate, errorText, makeCards } from "./ai";
 import { toCards } from "./cards";
 import { get, set } from "./db";
-import { ICreate, ILibrary, IReview, ISettings, Logo } from "./icons";
+import { ICreate, IDecks, ILibrary, ISettings, IStats, Logo } from "./icons";
 import * as L from "./lectures";
 import { SEED } from "./seed";
 import { buildQueue, rate, type Grade } from "./srs";
 import { DEFAULT_SETTINGS, type CardData, type ReviewLog, type Settings } from "./types";
 import { spring } from "./ui";
+import { Browse } from "./views/Browse";
 import { Create, GEN0, type GenState } from "./views/Create";
-import { Library } from "./views/Library";
-import { Review } from "./views/Review";
+import { DeckList, DeckOverview, DeckTree, deckNames, type Counts } from "./views/Decks";
+import { Review, type Custom } from "./views/Review";
 import { SettingsView } from "./views/SettingsView";
+import { Stats } from "./views/Stats";
 
-type Tab = "review" | "library" | "create" | "settings";
-const TABS: { id: Tab; label: string; icon: typeof IReview }[] = [
-  { id: "review", label: "Review", icon: IReview },
-  { id: "library", label: "Cards", icon: ILibrary },
-  { id: "create", label: "Create", icon: ICreate },
-  { id: "settings", label: "Settings", icon: ISettings },
+export type View =
+  | { page: "decks" }
+  | { page: "deck"; deck: string }
+  | { page: "study"; deck: string; custom?: Custom }
+  | { page: "browse"; query?: string }
+  | { page: "create" }
+  | { page: "stats" }
+  | { page: "settings" };
+
+const NAV: { page: "decks" | "browse" | "create" | "stats" | "settings"; label: string; icon: typeof IDecks }[] = [
+  { page: "decks", label: "Decks", icon: IDecks },
+  { page: "browse", label: "Browse", icon: ILibrary },
+  { page: "create", label: "Create", icon: ICreate },
+  { page: "stats", label: "Stats", icon: IStats },
+  { page: "settings", label: "Settings", icon: ISettings },
 ];
 
 export interface LectureState {
@@ -30,17 +41,24 @@ export interface LectureState {
   busy: string | null;
 }
 
+/** One undoable step: the cards as they were, cards it created, and the review it logged. */
+export type Undo = { label: string; before: CardData[]; added: string[]; logAt?: number };
+/** Apply edits: `next` cards replace (or add) by id, `removed` ids are deleted. Always undoable. */
+export type Change = (label: string, next: CardData[], removed?: string[], log?: ReviewLog) => void;
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>("review");
+  const [view, setView] = useState<View>({ page: "decks" });
   const [cards, setCards] = useState<CardData[] | null>(null);
   const [logs, setLogs] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [toast, setToast] = useState<string | null>(null);
   const [lect, setLect] = useState<LectureState>({ dir: null, access: "none", files: [], processed: new Set(), busy: null });
   const [gen, setGen] = useState<GenState>(GEN0);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const loaded = useRef(false);
-  // Last ratings of this session, so a mis-click can be taken back.
-  const [undo, setUndo] = useState<{ id: string; srs: CardData["srs"]; at: number }[]>([]);
+  const [undo, setUndo] = useState<Undo[]>([]);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
 
   const { theme, mode, textSize, serif, animations } = settings;
   useEffect(() => {
@@ -74,25 +92,55 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const updateCard = useCallback((c: CardData) => setCards((cs) => cs!.map((x) => (x.id === c.id ? c : x))), []);
-  const addCards = useCallback((add: CardData[]) => setCards((cs) => [...cs!, ...add]), []);
-  const deleteCard = useCallback((id: string) => setCards((cs) => cs!.filter((x) => x.id !== id)), []);
-  const onRate = useCallback(
-    (c: CardData, g: Grade) => {
-      setCards((cs) => cs!.map((x) => (x.id === c.id ? rate(x, g, settings.retention) : x)));
-      const at = Date.now();
-      setLogs((ls) => [...ls, { cardId: c.id, rating: g, at, wasNew: c.srs.state === 0 }]);
-      setUndo((u) => [...u.slice(-49), { id: c.id, srs: c.srs, at }]);
-    },
-    [settings.retention],
-  );
-  const onUndo = () => {
+  const change: Change = useCallback((label, next, removed = [], log) => {
+    const byId = new Map(cardsRef.current!.map((c) => [c.id, c]));
+    const before = [...next.map((c) => c.id), ...removed].flatMap((id) => byId.get(id) ?? []);
+    const added = next.filter((c) => !byId.has(c.id));
+    const upd = new Map(next.map((c) => [c.id, c]));
+    const rm = new Set(removed);
+    setCards((cs) => [...cs!.filter((c) => !rm.has(c.id)).map((c) => upd.get(c.id) ?? c), ...added]);
+    if (log) setLogs((ls) => [...ls, log]);
+    setUndo((u) => [...u.slice(-49), { label, before, added: added.map((c) => c.id), logAt: log?.at }]);
+  }, []);
+
+  const undoLast = useCallback((): Undo | undefined => {
     const last = undo[undo.length - 1];
     if (!last) return;
-    setCards((cs) => cs!.map((x) => (x.id === last.id ? { ...x, srs: last.srs } : x)));
-    setLogs((ls) => ls.filter((l) => !(l.cardId === last.id && l.at === last.at)));
+    const added = new Set(last.added);
+    const before = new Map(last.before.map((c) => [c.id, c]));
+    setCards((cs) => {
+      const kept = cs!.filter((c) => !added.has(c.id)).map((c) => before.get(c.id) ?? c);
+      const have = new Set(kept.map((c) => c.id));
+      return [...kept, ...last.before.filter((c) => !have.has(c.id))];
+    });
+    if (last.logAt) setLogs((ls) => ls.filter((l) => l.at !== last.logAt));
     setUndo((u) => u.slice(0, -1));
-  };
+    setToast(`Undid ${last.label.toLowerCase()}`);
+    return last;
+  }, [undo]);
+
+  // Ctrl+Z anywhere except while typing.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !(e.target as HTMLElement)?.closest?.("input, textarea")) {
+        e.preventDefault();
+        undoLast();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [undoLast]);
+
+  const addCards = useCallback((add: CardData[]) => {
+    change(add.length === 1 ? "Add card" : `Add ${add.length} cards`, add);
+    setToast(`Added ${add.length} card${add.length === 1 ? "" : "s"}`);
+  }, [change]);
+
+  const onRate = useCallback((c: CardData, g: Grade, ms: number) => {
+    const r = rate(c, g, settings);
+    change("Rating", [r.card], [], { cardId: c.id, rating: g, at: Date.now(), wasNew: c.srs.state === 0, state: c.srs.state, ms });
+    if (r.leech) setToast(settings.leechAction === "suspend" ? "Leech: this card keeps lapsing, so it was suspended" : "Leech: this card keeps lapsing (tagged \"leech\")");
+  }, [settings, change]);
 
   // ---- lecture folder ----
   const rescan = useCallback(async (ask = false) => {
@@ -120,7 +168,7 @@ export default function App() {
           : ({ kind: "text", text: await file.text(), name: f.name } as const);
         const res = await makeCards(src, { apiKey: settings.apiKey, model: settings.model }, "");
         const ok = res.cards.filter((c) => !c.error);
-        addCards(toCards(res.deck, ok, f.path));
+        change("Add cards", toCards(res.deck, ok, f.path));
         await L.markProcessed(f.key);
         setToast(`${opts.auto ? "New lecture: " : ""}${ok.length} card${ok.length === 1 ? "" : "s"} from ${f.name}`);
       } catch (e) {
@@ -132,7 +180,7 @@ export default function App() {
         rescan();
       }
     },
-    [settings.apiKey, settings.model, addCards, rescan],
+    [settings.apiKey, settings.model, change, rescan],
   );
 
   // Poll the folder every minute and when the window regains focus.
@@ -164,71 +212,146 @@ export default function App() {
     }
   };
 
+  // Counts refresh every 30 s so learning cards and the day rollover show up.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const names = useMemo(() => deckNames(cards ?? []), [cards]);
+  const counts = useMemo(() => {
+    const m = new Map<string, Counts>();
+    if (cards) for (const d of ["", ...names]) {
+      const q = buildQueue(cards, logs, settings, d);
+      m.set(d, { n: q.newCount, l: q.learnCount, r: q.dueCount });
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tick re-runs it on a timer
+  }, [cards, logs, settings, names, tick]);
+
   if (!cards) return <div className="boot"><Logo size={28} /></div>;
 
-  const { dueCount, newCount } = buildQueue(cards, logs, settings.newPerDay);
+  const total = counts.get("")!;
   const newLectures = lect.files.filter((f) => !lect.processed.has(f.key)).length;
+  const toggle = (d: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; });
+  const navPage = view.page === "deck" || view.page === "study" ? "decks" : view.page;
+  const go = (v: View) => setView(v);
+  const decksOf = names;
+
+  const renameDeck = (from: string, to: string) => {
+    const moved = cards.filter((c) => c.deck === from || c.deck.startsWith(from + "::")).map((c) => ({ ...c, deck: to + c.deck.slice(from.length) }));
+    change("Rename deck", moved);
+    setSettings((s) => {
+      const deckOptions = Object.fromEntries(Object.entries(s.deckOptions).map(([k, v]) => [k === from || k.startsWith(from + "::") ? to + k.slice(from.length) : k, v]));
+      return { ...s, deckOptions };
+    });
+    go({ page: "deck", deck: to });
+  };
 
   return (
     <MotionConfig reducedMotion="user">
     <div className="app">
-      <header className="top">
-        <div className="brand"><Logo size={22} /><span>Recall</span></div>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} className={`tab ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)}>
-              {tab === t.id && <motion.span layoutId="tab-pill" className="tab-pill" transition={spring} />}
+      <aside className="side">
+        <div className="brand"><Logo size={20} /><span>Recall</span></div>
+        <nav className="nav">
+          {NAV.map((t) => (
+            <button key={t.page} aria-label={t.label} title={t.label} aria-current={navPage === t.page ? "page" : undefined} className={`nav-item ${navPage === t.page ? "active" : ""}`} onClick={() => go({ page: t.page })}>
+              {navPage === t.page && <motion.span layoutId="nav-pill" className="nav-pill" transition={spring} />}
               <t.icon size={18} />
-              <span className="tab-label">{t.label}</span>
-              {t.id === "review" && dueCount + newCount > 0 && <span className="badge">{dueCount + newCount}</span>}
-              {t.id === "create" && newLectures > 0 && lect.access === "granted" && <span className="badge dot" />}
+              <span className="nav-label">{t.label}</span>
+              {t.page === "decks" && total.n + total.l + total.r > 0 && <span className="badge">{total.n + total.l + total.r}</span>}
+              {t.page === "create" && newLectures > 0 && lect.access === "granted" && <span className="badge dot" />}
             </button>
           ))}
         </nav>
-      </header>
+        <div className="side-decks">
+          <div className="side-title">Decks</div>
+          <DeckTree
+            names={names} counts={counts} collapsed={collapsed} toggle={toggle} compact
+            active={view.page === "deck" || view.page === "study" ? view.deck : null}
+            onOpen={(deck) => go({ page: "deck", deck })}
+          />
+        </div>
+      </aside>
 
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={tab}
-          className="page"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-        >
-          {tab === "review" && <Review cards={cards} logs={logs} settings={settings} onRate={onRate} onUndo={undo.length ? onUndo : undefined} onAdd={(c) => { addCards(c); setToast(`Added ${c.length} card${c.length === 1 ? "" : "s"}`); }} />}
-          {tab === "library" && <Library cards={cards} logs={logs} onUpdate={updateCard} onDelete={deleteCard} onAdd={addCards} />}
-          {tab === "create" && (
-            <Create
-              settings={settings}
-              setSettings={setSettings}
-              lect={lect}
-              gen={gen}
-              setGen={setGen}
-              onConnect={connectFolder}
-              onRescan={() => rescan(true)}
-              onMake={(f) => makeFromLecture(f, { auto: false })}
-              onAdd={(c) => { addCards(c); setToast(`Added ${c.length} card${c.length === 1 ? "" : "s"}`); }}
-              goSettings={() => setTab("settings")}
-            />
-          )}
-          {tab === "settings" && (
-            <SettingsView
-              settings={settings}
-              setSettings={setSettings}
-              cards={cards}
-              logs={logs}
-              onImport={(c, l) => { setCards(c); setLogs(l); setUndo([]); setToast(`Imported ${c.length} cards`); }}
-              onAddStarter={() => {
-                const have = new Set(cards.map((c) => `${c.deck}/${c.title}`));
-                const missing = SEED.filter((d) => !have.has(`${d.deck}/${d.title}`));
-                addCards(missing.flatMap((d) => toCards(d.deck, [d])));
-                setToast(missing.length ? `Added ${missing.length} starter card${missing.length === 1 ? "" : "s"}` : "You already have all the starter cards");
-              }}
-            />
-          )}
-        </motion.main>
-      </AnimatePresence>
+      <main className="main">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={view.page === "deck" ? `deck:${view.deck}` : view.page}
+            className="page"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {view.page === "decks" && (
+              <DeckList
+                cards={cards} logs={logs} settings={settings} names={names} counts={counts} collapsed={collapsed} toggle={toggle}
+                onOpen={(deck) => go({ page: "deck", deck })} onStudy={(deck) => go({ page: "study", deck })} onCreate={() => go({ page: "create" })}
+              />
+            )}
+            {view.page === "deck" && (
+              <DeckOverview
+                deck={view.deck} cards={cards} logs={logs} settings={settings} setSettings={setSettings} counts={counts.get(view.deck) ?? { n: 0, l: 0, r: 0 }}
+                names={names}
+                onStudy={(custom) => go({ page: "study", deck: view.deck, custom })}
+                onBrowse={() => go({ page: "browse", query: `deck:"${view.deck}"` })}
+                onRename={(to) => renameDeck(view.deck, to)}
+                onDelete={() => {
+                  const ids = cards.filter((c) => c.deck === view.deck || c.deck.startsWith(view.deck + "::")).map((c) => c.id);
+                  change("Delete deck", [], ids);
+                  setToast(`Deleted ${ids.length} card${ids.length === 1 ? "" : "s"}. Ctrl+Z to undo.`);
+                  go({ page: "decks" });
+                }}
+                setToast={setToast}
+              />
+            )}
+            {view.page === "study" && (
+              <Review
+                cards={cards} logs={logs} settings={settings} scope={view.deck} custom={view.custom} decks={decksOf}
+                onRate={onRate} onChange={change} onUndo={undo.length ? undoLast : undefined}
+                onAdd={addCards} onBack={() => go(view.deck ? { page: "deck", deck: view.deck } : { page: "decks" })} setToast={setToast}
+              />
+            )}
+            {view.page === "browse" && (
+              <Browse cards={cards} logs={logs} settings={settings} decks={decksOf} initialQuery={view.query ?? ""} onChange={change} setToast={setToast} />
+            )}
+            {(view.page === "create" || view.page === "settings") && (
+              <header className="page-head"><h1>{view.page === "create" ? "Create cards" : "Settings"}</h1></header>
+            )}
+            {view.page === "create" && (
+              <Create
+                settings={settings}
+                setSettings={setSettings}
+                lect={lect}
+                gen={gen}
+                setGen={setGen}
+                onConnect={connectFolder}
+                onRescan={() => rescan(true)}
+                onMake={(f) => makeFromLecture(f, { auto: false })}
+                onAdd={addCards}
+                goSettings={() => go({ page: "settings" })}
+              />
+            )}
+            {view.page === "stats" && <Stats cards={cards} logs={logs} settings={settings} names={names} />}
+            {view.page === "settings" && (
+              <SettingsView
+                settings={settings}
+                setSettings={setSettings}
+                cards={cards}
+                logs={logs}
+                onImport={(c, l) => { setCards(c); setLogs(l); setUndo([]); setToast(`Imported ${c.length} cards`); }}
+                onAddStarter={() => {
+                  const have = new Set(cards.map((c) => `${c.deck}/${c.title}`));
+                  const missing = SEED.filter((d) => !have.has(`${d.deck}/${d.title}`));
+                  if (missing.length) addCards(missing.flatMap((d) => toCards(d.deck, [d])));
+                  else setToast("You already have all the starter cards");
+                }}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
 
       <AnimatePresence>
         {toast && (
