@@ -31,7 +31,7 @@ Last updated: 2026-12-08
 - **8 Dec, themes + coding + speed** (branch `claude/fervent-bhabha-8562a0`): card switch is a 90 ms fade (no exit animation), flat Obsidian-style UI (no shadows, flat nav). Full-app themes: 8 presets, make/edit/export your own, import `.json`, Anki card CSS (paste or `.css`) or an `.apkg`'s note styling. Coding deck: 7 LeetCode-style JS problems run against tests in a sandboxed worker (no network, 3 s limit). 81 tests; checked in Electron (themes, editor, Anki CSS paste, run/accept/timeout/sandbox).
 
 ## In progress
-- Branch `claude/fervent-bhabha-8562a0` committed (8bb640c), not merged into `main`.
+- Nothing. Everything is committed and merged into `main`.
 
 ## Next steps
 - Existing users: the Coding deck appears via Settings' restore-starter-decks button.
