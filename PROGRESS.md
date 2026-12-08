@@ -19,14 +19,14 @@ Last updated: 2026-12-08
 - Tested 7 Dec: ~100 browser checks (mock API), real plan ask (box) + generate in Electron with a throwaway profile; 47 unit tests; installer rebuilt.
 
 - **8 Dec, Anki features + Mochi-style UI** (branch `claude/peaceful-kepler-790a04`, uncommitted): sidebar with deck tree; Anki deck list (New/Learn/Due) and subdecks (`A::B`); deck overview with rename/delete, per-deck limits + retention, custom study (raise limits, forgotten, ahead, new, cram by search). Review: bury `-`, suspend `@`, flags Ctrl+1-7, mark `*`, edit `E`, info `I`, set due Ctrl+Shift+D, forget Ctrl+Alt+N, delete Ctrl+Del, timer, Ctrl+Z undo for everything. Browse: Anki search syntax, filters sidebar, sortable table, bulk actions, tags. Stats: today, retention, counts, forecast, reviews, intervals, difficulty, year heatmap. Settings: reviews/day, learning/relearning steps, leeches, display order, max interval, fuzz, FSRS params, day start hour, learn-ahead.
-- Checked 8 Dec: 55 tests, tsc clean; in browser: deck list, overview, study + rate + bury + undo, browse search, stats, settings, light/dark. No console errors.
+- Checked 8 Dec: 55 tests, tsc clean; phone width (375 px) fixed and checked on every page; in browser: deck list, overview, study + rate + bury + undo, browse search, stats, settings, light/dark. No console errors.
 
 ## In progress
-- The unpacked Windows build is in this worktree's `release/win-unpacked`. NSIS packaging stopped on a sandbox path permission error. The new desktop build has not been launched.
+- Nothing. Committed on branch `claude/peaceful-kepler-790a04` (not merged).
 
 ## Next steps
-- Finish packaging the 8 Dec worktree before reinstalling. The 7 Dec installer in the parent checkout predates this redesign.
-- Merge branch `redesign-themes-settings` into `main`.
+- Install `release/Recall Setup 0.1.0.exe` from this worktree (built 8 Dec; packaged app tested with a throwaway profile: all pages, study + rating, data kept after restart, no console errors).
+- Merge `claude/peaceful-kepler-790a04` into `main` (it already contains `redesign-themes-settings`).
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
 - Make cards from a real lecture PDF with Opus.
