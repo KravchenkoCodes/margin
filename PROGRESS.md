@@ -15,7 +15,7 @@ Last updated: 2026-12-16
 - This PC now has Rust (rustup, stable MSVC) and Visual Studio Build Tools 2026 (C++). The Build Tools installer asked for a restart to finish; building already works.
 
 ## In progress
-- Nothing. Not committed (branch `main`). `git stash list` keeps the pre-move Electron version as a backup.
+- Nothing. Committed on `main` and pushed to https://github.com/KravchenkoCodes/margin (private). `git stash list` keeps the pre-move Electron version as a backup.
 
 ## Next steps
 - Try it on a real iPad with an Apple Pencil (needs https hosting, see below).
