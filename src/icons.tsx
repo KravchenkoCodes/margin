@@ -7,10 +7,17 @@ const base = ({ size = 20, ...p }: P) => ({
   strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true, ...p,
 });
 
-/** Chamfered "R" monogram. Same path in index.html (favicon) and build/icon.svg (app icon). */
+/** Chamfered "M" monogram. Same path in index.html (favicon), build/icon.svg (app icon) and scripts/icons.ps1 (web icons). */
+export const LOGO_PATH = "M3 21V3h4.5L12 9.5 16.5 3H21v18h-4.5V10.5L12 17l-4.5-6.5V21z";
 export const Logo = (p: P) => (
   <svg {...base(p)} fill="currentColor" stroke="none">
-    <path fillRule="evenodd" d="M4 3h11l5 5v3.5L16.8 14.5 21 21h-5.6l-3.7-6H9v6H4zM9 7.5v3h5.2l.8-.8V8.3l-.8-.8z" />
+    <path d={LOGO_PATH} />
+  </svg>
+);
+export const INotes = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z" />
+    <path d="M9 12.5c1.2-1.4 2.2-1.4 3 0s1.8 1.4 3 0M9 16.5h4" />
   </svg>
 );
 export const IUndo = (p: P) => <svg {...base(p)}><path d="M9 5 4.5 9.5 9 14M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-4" /></svg>;

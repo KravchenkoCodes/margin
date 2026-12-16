@@ -1,4 +1,4 @@
-// Reads an Anki .apkg/.colpkg into plain rows (src/anki.ts turns them into Recall cards).
+// Reads an Anki .apkg/.colpkg into plain rows (src/anki.ts turns them into cards).
 // The file is untrusted: only fixed entry names are read, sizes are capped and only a temp copy is opened.
 use rusqlite::{types::ValueRef, Connection, OpenFlags};
 use serde_json::{json, Map, Value};
@@ -156,7 +156,7 @@ pub fn read(file: &[u8]) -> Result<Value, String> {
             None => entry(&mut zip, "collection.anki2")?.ok_or(BAD)?,
         },
     };
-    let dir = std::env::temp_dir().join(format!("recall-anki-{}-{}", std::process::id(), crate::nanos()));
+    let dir = std::env::temp_dir().join(format!("margin-anki-{}-{}", std::process::id(), crate::nanos()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let result = (|| {
         let path = dir.join("collection.db");

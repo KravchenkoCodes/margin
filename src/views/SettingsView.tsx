@@ -16,7 +16,8 @@ const MODELS: { id: Model; label: string; note: string }[] = [
 
 function PlanStatus({ usingKey }: { usingKey: boolean }) {
   const [s, setS] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
-  useEffect(() => void desktop.claudeStatus().then(setS), []);
+  useEffect(() => void desktop?.claudeStatus().then(setS), []);
+  if (!desktop) return <p className={`small ${usingKey ? "muted" : "warn"}`}>{usingKey ? "Using your API key." : "The web version needs an API key. The Windows app can use your Claude plan instead."}</p>;
   return (
     <p className={`small ${s && !s.ok ? "warn" : "muted"}`}>
       {!s ? "Checking Claude Code…"
@@ -87,7 +88,7 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
     const blob = new Blob([JSON.stringify({ version: 1, cards, logs }, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `recall-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `margin-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -106,6 +107,7 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
     setErr(null);
     setAnki("Reading the Anki file…");
     try {
+      if (!desktop) throw new Error("Anki files open in the Windows app only.");
       const r = await desktop.readApkg(await f.arrayBuffer());
       if (!r.ok) throw new Error(r.error);
       const d = fromAnki(r.data as AnkiData);
@@ -124,6 +126,22 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
 
   return (
     <div className="settings">
+      <section className="panel">
+        <h3>Notes</h3>
+        <Row label="Scrolling">
+          <Segmented label="Scrolling" value={settings.notesScroll} onChange={(v) => up({ notesScroll: v })} options={[["vertical", "Vertical"], ["horizontal", "Horizontal"], ["paged", "Page by page"]]} />
+        </Row>
+        <Row label="Answers show">
+          <Segmented label="Answers show" value={settings.notesAnswers} onChange={(v) => up({ notesAnswers: v })} options={[["card", "Card"], ["page", "On page"], ["panel", "Panel"]]} />
+        </Row>
+        <Row label="Quizzes" note={settings.notesQuizzes === "auto" ? `Each quiz becomes a card in "From notes".` : settings.notesQuizzes === "ask" ? "A Save card button after each quiz." : "Quizzes come back in the notes' Review, not in decks."}>
+          <Segmented label="Quizzes" value={settings.notesQuizzes} onChange={(v) => up({ notesQuizzes: v })} options={[["auto", "Add to review"], ["ask", "Ask each time"], ["separate", "Keep separate"]]} />
+        </Row>
+        <Row label="Finger draws" note="Off: a finger moves the page. A pen always draws.">
+          <Toggle label="Finger draws" on={settings.notesFinger} onChange={(v) => up({ notesFinger: v })} />
+        </Row>
+      </section>
+
       <section className="panel">
         <h3>Appearance</h3>
         <ThemeSettings settings={settings} up={up} />
@@ -236,7 +254,7 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
           <span>FSRS parameters <small className="muted">21 numbers, e.g. copied from Anki after optimising. Empty uses the defaults.</small></span>
           <TextSetting key={settings.fsrsParams} wide label="FSRS parameters" value={settings.fsrsParams} valid={(v) => !v.trim() || !!parseParams(v)} onSave={(v) => up({ fsrsParams: v })} />
         </label>
-        <Optimize logs={logs} settings={settings} onDone={(fsrsParams) => up({ fsrsParams })} />
+        {desktop && <Optimize logs={logs} settings={settings} onDone={(fsrsParams) => up({ fsrsParams })} />}
       </section>
 
       <section className="panel">

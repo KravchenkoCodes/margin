@@ -1,7 +1,7 @@
-// Tiny IndexedDB key-value store (structured clone keeps Dates and folder handles).
+// Tiny IndexedDB key-value store (structured clone keeps Dates, Blobs and folder handles).
 const open = () =>
   new Promise<IDBDatabase>((res, rej) => {
-    const r = indexedDB.open("recall", 1);
+    const r = indexedDB.open("margin", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv");
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -23,3 +23,4 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest):
 
 export const get = <T>(key: string) => tx<T | undefined>("readonly", (s) => s.get(key));
 export const set = (key: string, value: unknown) => tx<void>("readwrite", (s) => s.put(value, key));
+export const del = (key: string) => tx<void>("readwrite", (s) => s.delete(key));

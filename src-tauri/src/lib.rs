@@ -111,7 +111,7 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Recall")
+                .title("Margin")
                 .inner_size(1200.0, 840.0)
                 .min_inner_size(380.0, 500.0)
                 .background_color(tauri::window::Color(11, 12, 16, 255))
@@ -141,5 +141,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![claude_status, claude_generate, claude_ask, read_apkg, srs_repeat, srs_optimize, capture])
         .run(tauri::generate_context!())
-        .expect("error while running Recall");
+        .expect("error while running Margin");
 }

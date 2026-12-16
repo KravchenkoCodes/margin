@@ -1,10 +1,13 @@
 import { newSrs } from "./srs";
 import type { CardData, ReviewLog, Template } from "./types";
 
+// crypto.randomUUID only exists on https (or localhost); the web version on a phone over the LAN is plain http.
+const uuid = () => globalThis.crypto?.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (Math.random() * 16) >> (+c / 4)).toString(16));
+
 export function toCards(deck: string, items: { title: string; topic: string; template: Template }[], source?: string): CardData[] {
   const now = Date.now();
   return items.map((c, i) => ({
-    id: crypto.randomUUID(), deck, topic: c.topic, title: c.title, template: c.template, srs: newSrs(), created: now + i, source,
+    id: uuid(), deck, topic: c.topic, title: c.title, template: c.template, srs: newSrs(), created: now + i, source,
   }));
 }
 

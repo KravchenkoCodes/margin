@@ -75,7 +75,7 @@ export function Create({ settings, setSettings, lect, gen, setGen, onConnect, on
           </>
         ) : lect.access !== "granted" ? (
           <>
-            <p className="muted">Recall needs your OK to read <b>{lect.dir?.name}</b> again.</p>
+            <p className="muted">Margin needs your OK to read <b>{lect.dir?.name}</b> again.</p>
             <div className="row"><Button variant="primary" onClick={onRescan}>Allow access</Button><Button variant="ghost" onClick={onConnect}>Choose another</Button></div>
           </>
         ) : (

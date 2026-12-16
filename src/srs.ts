@@ -1,5 +1,5 @@
-// FSRS-6 scheduling (Rust, src-tauri/src/srs.rs) + Anki-style daily queue, limits, leeches, bury and set-due.
-import { invoke } from "@tauri-apps/api/core";
+// FSRS-6 scheduling (Rust, src-tauri/src/srs.rs; srs-web.ts in the browser) + Anki-style daily queue, limits, leeches, bury and set-due.
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { addTag } from "./cards";
 import type { CardData, DeckOptions, ReviewLog, Settings, SrsCard } from "./types";
 
@@ -39,9 +39,12 @@ export function nextDayStart(now: Date, hour: number) {
 export type WireCard = Omit<SrsCard, "due" | "last_review"> & { due: number; last_review: number | null };
 export type WireOpts = { retention: number; learningSteps: number[]; relearningSteps: number[]; maxInterval: number; fuzz: boolean; params: number[] | null };
 
-/** Calls into Rust. Unit tests swap in a stand-in (they run without the desktop shell). */
+/** Rust in the Windows app; ts-fsrs (same results) in the web version. Unit tests swap in a stand-in. */
 export const native = {
-  repeat: (card: WireCard, now: number, opts: WireOpts) => invoke<WireCard[]>("srs_repeat", { card, now, opts }),
+  repeat: async (card: WireCard, now: number, opts: WireOpts) => isTauri()
+    ? invoke<WireCard[]>("srs_repeat", { card, now, opts })
+    : (await import("./srs-web")).repeatWeb(card, now, opts),
+  /** Windows app only (the optimizer is the Rust fsrs crate). */
   optimize: (logs: { cardId: string; rating: number; day: number; wasNew: boolean }[], relearning: number) =>
     invoke<number[]>("srs_optimize", { logs, relearning }),
 };

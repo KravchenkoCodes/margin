@@ -11,7 +11,7 @@ function Tile({ t, on, onPick, accent }: { t: { name: string; colors: Theme["col
   const RECALL: Partial<Theme["colors"]> = { bg: "#1c1c1f", side: "#161618", panel: "#242427", line: "#313135", text: "#ececef", muted: "#9c9ca5" };
   const c = (k: keyof Theme["colors"]) => (t ? t.colors[k] : RECALL[k] ?? `var(--${k})`);
   return (
-    <button className="theme-tile" role="radio" aria-checked={on} onClick={onPick} title={t?.name ?? "Recall"}>
+    <button className="theme-tile" role="radio" aria-checked={on} onClick={onPick} title={t?.name ?? "Margin"}>
       <span className="theme-mini" data-theme={accent} style={{ background: c("bg"), borderColor: c("line") }}>
         <span style={{ background: c("side"), borderColor: c("line") }} />
         <span className="theme-mini-card" style={{ background: c("panel"), borderColor: c("line") }}>
@@ -20,7 +20,7 @@ function Tile({ t, on, onPick, accent }: { t: { name: string; colors: Theme["col
           <b style={{ background: c("accent") }} />
         </span>
       </span>
-      <span className="theme-name">{t?.name ?? "Recall"}</span>
+      <span className="theme-name">{t?.name ?? "Margin"}</span>
     </button>
   );
 }
@@ -61,6 +61,7 @@ export function ThemeSettings({ settings, up }: { settings: Settings; up: (p: Pa
     setMsg(null);
     try {
       if (/\.(apkg|colpkg)$/i.test(f.name)) {
+        if (!desktop) throw new Error("Anki files open in the Windows app only.");
         const r = await desktop.readApkg(await f.arrayBuffer());
         if (!r.ok) throw new Error(r.error);
         const seen = new Set<string>();
@@ -91,7 +92,7 @@ export function ThemeSettings({ settings, up }: { settings: Settings; up: (p: Pa
         <Button variant="ghost" className="small" onClick={() => setPasting((p) => !p)}>Paste Anki CSS</Button>
         <input ref={fileRef} type="file" accept=".json,.css,.apkg,.colpkg" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f); }} />
       </div>
-      <p className="muted small">Import a Recall theme (.json), an Anki deck (.apkg, uses its card styling) or Anki card CSS.</p>
+      <p className="muted small">Import a Margin or Recall theme (.json), an Anki deck (.apkg, uses its card styling) or Anki card CSS.</p>
       {pasting && (
         <div className="col">
           <textarea rows={6} className="wide-input" aria-label="Anki card CSS" placeholder=".card { background-color: #1e1e2e; color: #cdd6f4; font-family: Inter; }" value={css} onChange={(e) => setCss(e.target.value)} />

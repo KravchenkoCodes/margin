@@ -118,6 +118,15 @@ export interface Settings {
   deckOptions: Record<string, DeckOptions>;
   /** Custom study "increase today's limit": extra cards per deck, valid for one study day. */
   extra: { day: number; decks: Record<string, { n: number; r: number }> };
+  // ---- notes ----
+  /** Pages in a column, a row, or a row that turns one page at a time. */
+  notesScroll: "vertical" | "horizontal" | "paged";
+  /** Where Claude's answers show: a card by the selection, written into the page, or a side panel. */
+  notesAnswers: "card" | "page" | "panel";
+  /** A finished quiz becomes a review card ("auto"), only if you tap Save card ("ask"), or stays in the notes' own review ("separate"). */
+  notesQuizzes: "auto" | "ask" | "separate";
+  /** Finger draws instead of moving the page (until a pen is used). */
+  notesFinger: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -153,4 +162,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showCounts: true,
   deckOptions: {},
   extra: { day: 0, decks: {} },
+  notesScroll: "vertical",
+  notesAnswers: "card",
+  notesQuizzes: "auto",
+  notesFinger: false,
 };

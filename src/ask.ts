@@ -1,6 +1,6 @@
 // "Ask Claude" about a highlight or a boxed part of the screen. Same routes as card making: API key, else the Claude plan.
 import Anthropic from "@anthropic-ai/sdk";
-import { desktop, type Desktop, type Source } from "./ai";
+import { desktop, NO_KEY, type Desktop, type Source } from "./ai";
 import type { Model } from "./types";
 
 export const ASK_SYSTEM = `You are a tutor for a university engineering student who is reviewing flashcards.
@@ -50,12 +50,23 @@ export function cardSource(context: string, sel: Selection, history: Turn[]): So
 
 export const CARD_FOCUS = "Only the part the student selected and asked about. Make 1 to 4 cards, not more, and do not copy the original card.";
 
-export async function ask(req: AskRequest, s: { apiKey: string; model: Model }, bridge: Pick<Desktop, "ask"> = desktop, baseURL?: string): Promise<string> {
+export const ask = (req: AskRequest, s: { apiKey: string; model: Model }, bridge: Pick<Desktop, "ask"> | undefined = desktop, baseURL?: string) =>
+  claude(ASK_SYSTEM, (viaFile) => askPrompt(req, viaFile), req.sel.image, s, bridge, baseURL);
+
+/**
+ * One question to Claude, with at most one PNG (base64). API key if set, else the Claude plan through the desktop app.
+ * `prompt` gets viaFile = true when the image goes to Claude Code as selection.png.
+ */
+export async function claude(system: string, prompt: string | ((viaFile: boolean) => string), image: string | undefined, s: { apiKey: string; model: Model },
+  bridge: Pick<Desktop, "ask"> | undefined = desktop, baseURL?: string): Promise<string> {
   // Explanations should be quick and light on the plan, so never Opus.
   const model: Model = s.model === "claude-haiku-5-5" ? s.model : "claude-sonnet-5-5";
-  const image = req.sel.image;
+  const text = (viaFile: boolean) => typeof prompt === "string"
+    ? prompt + (viaFile && image ? "\n\nThe image is the file selection.png in the current folder (open it with the Read tool)." : "")
+    : prompt(viaFile);
   if (!s.apiKey) {
-    const r = await bridge.ask({ system: ASK_SYSTEM, prompt: askPrompt(req, true), model, ...(image ? { imageBase64: image } : {}) });
+    if (!bridge) throw new Error(NO_KEY);
+    const r = await bridge.ask({ system, prompt: text(true), model, ...(image ? { imageBase64: image } : {}) });
     if (!r.ok) throw new Error(r.error);
     return String(r.data).trim();
   }
@@ -64,12 +75,12 @@ export async function ask(req: AskRequest, s: { apiKey: string; model: Model }, 
     .stream({
       model,
       max_tokens: 8000,
-      system: ASK_SYSTEM,
+      system,
       messages: [{
         role: "user",
         content: [
           ...(image ? [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/png" as const, data: image } }] : []),
-          { type: "text" as const, text: askPrompt(req) },
+          { type: "text" as const, text: text(false) || "See the image." },
         ],
       }],
     })

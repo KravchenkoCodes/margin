@@ -1,11 +1,13 @@
 {
-  "name": "recall",
+  "name": "margin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Spaced repetition for STEM with generated question variants",
-  "author": "Recall",
+  "description": "Handwritten notes Claude can explain, plus spaced repetition for STEM",
+  "author": "Margin",
   "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "lan": "vite build && vite preview --host --port 5180",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run && cargo test --manifest-path src-tauri/Cargo.toml",
     "desktop": "tauri dev",
@@ -19,6 +21,7 @@
     "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "ts-fsrs": "6.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

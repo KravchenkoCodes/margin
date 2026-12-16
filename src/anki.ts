@@ -1,4 +1,4 @@
-// Anki rows (electron/anki.cjs) -> Recall cards and review history.
+// Anki rows (src-tauri/src/anki.rs) -> cards and review history.
 import { newSrs, State } from "./srs";
 import type { CardData, ReviewLog } from "./types";
 

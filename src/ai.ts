@@ -1,5 +1,5 @@
 // Lecture -> card templates with Claude.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -130,13 +130,15 @@ export type Desktop = {
   readApkg(bytes: ArrayBuffer): Promise<Reply>;
 };
 type Reply = { ok: true; data: unknown } | { ok: false; error: string };
-export const desktop: Desktop = {
+/** Only in the Windows app (Tauri). Missing in the web version (iPad, phone, browser): there Claude is reached with an API key only. */
+export const desktop: Desktop | undefined = isTauri() ? {
   claudeStatus: () => invoke("claude_status"),
   generate: (req) => invoke("claude_generate", { req }),
   ask: (req) => invoke("claude_ask", { req }),
   readApkg: (bytes) => invoke("read_apkg", bytes), // raw body: no JSON copy of a large file
   capture: async (box) => crop(await invoke<string>("capture"), box),
-};
+} : undefined;
+export const NO_KEY = "Add your Claude API key in Settings. The web version can't use your Claude plan.";
 
 /** Cuts the boxed part (CSS pixels) out of a whole-window PNG (device pixels), at most 1600 px wide, as base64 PNG. */
 async function crop(png: string, box: { x: number; y: number; width: number; height: number }) {
@@ -156,7 +158,8 @@ async function crop(png: string, box: { x: number; y: number; width: number; hei
 }
 
 /** Runs the local Claude Code CLI, which uses the Claude plan you are logged in with. */
-export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge: Pick<Desktop, "generate"> = desktop) {
+export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge: Pick<Desktop, "generate"> | undefined = desktop) {
+  if (!bridge) throw new Error(NO_KEY);
   const boxed = src.kind === "image" ? "The part the student boxed is the image selection.png in the current folder. Open it with the Read tool.\n" : "";
   const prompt = src.kind === "pdf"
     ? `The lecture "${src.name}" is the file lecture.pdf in the current folder. Read all of it with the Read tool (page ranges if long).\n${USER(opts.extra)}`

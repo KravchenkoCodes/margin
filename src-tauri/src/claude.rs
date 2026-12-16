@@ -104,7 +104,7 @@ fn failed(out: &Value, fallback: &str) -> Value {
 /// One headless Claude Code call in a throwaway folder holding only what Claude may read.
 /// `structured` picks the JSON-schema output (cards) instead of the text reply (Ask).
 pub fn call(req: Req, structured: bool) -> Value {
-    let dir = std::env::temp_dir().join(format!("recall-{}-{}", std::process::id(), crate::nanos()));
+    let dir = std::env::temp_dir().join(format!("margin-{}-{}", std::process::id(), crate::nanos()));
     let res = (|| -> Result<Value, String> {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let system = dir.join("system.txt");

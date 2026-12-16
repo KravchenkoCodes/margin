@@ -135,7 +135,7 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
   const captureBox = async (box: Box) => {
     setBoxing(false);
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); // let the dimming disappear first
-    openAsk({ image: await desktop.capture(box).catch(() => undefined) });
+    openAsk({ image: desktop ? await desktop.capture(box).catch(() => undefined) : undefined }); // the web version can't screenshot itself
   };
 
   useEffect(() => {

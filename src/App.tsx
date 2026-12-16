@@ -1,10 +1,16 @@
 import { AnimatePresence, motion, MotionConfig, MotionGlobalConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, makeCards } from "./ai";
+import { claude } from "./ask";
 import { toCards } from "./cards";
 import { get, set } from "./db";
-import { ICreate, IDecks, ILibrary, ISettings, IStats, Logo } from "./icons";
+import { ICreate, IDecks, ILibrary, INotes, ISettings, IStats, Logo } from "./icons";
 import * as L from "./lectures";
+import { asTemplate, FROM_NOTES, gradeFor, quizCard } from "./notes/cards";
+import type { Deps, NotesEngine, Options } from "./notes/engine";
+import { Notes } from "./notes/Notes";
+import { demo, isDemo } from "./notes/prompts";
+import * as ladder from "./notes/study";
 import { SEED } from "./seed";
 import { applyTheme, findTheme } from "./themes";
 import { buildQueue, rate, type Grade } from "./srs";
@@ -17,6 +23,7 @@ import { SettingsView } from "./views/SettingsView";
 import { Stats } from "./views/Stats";
 
 export type View =
+  | { page: "notes" }
   | { page: "decks" }
   | { page: "deck"; deck: string }
   | { page: "study"; deck: string; custom?: Custom }
@@ -25,7 +32,8 @@ export type View =
   | { page: "stats" }
   | { page: "settings" };
 
-const NAV: { page: "decks" | "browse" | "create" | "stats" | "settings"; label: string; icon: typeof IDecks }[] = [
+const NAV: { page: "notes" | "decks" | "browse" | "create" | "stats" | "settings"; label: string; icon: typeof IDecks }[] = [
+  { page: "notes", label: "Notes", icon: INotes },
   { page: "decks", label: "Decks", icon: IDecks },
   { page: "browse", label: "Browse", icon: ILibrary },
   { page: "create", label: "Create", icon: ICreate },
@@ -47,7 +55,11 @@ export type Undo = { label: string; before: CardData[]; added: string[]; logAt?:
 export type Change = (label: string, next: CardData[], removed?: string[], log?: ReviewLog) => void;
 
 export default function App() {
-  const [view, setView] = useState<View>({ page: "decks" });
+  const [view, setView] = useState<View>({ page: "notes" });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const engine = useRef<NotesEngine | null>(null);
+  const [ladderTick, setLadderTick] = useState(0);
   const [cards, setCards] = useState<CardData[] | null>(null);
   const [logs, setLogs] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -125,6 +137,7 @@ export default function App() {
   // Ctrl+Z anywhere except while typing.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (viewRef.current.page === "notes") return; // the notes have their own undo
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !(e.target as HTMLElement)?.closest?.("input, textarea")) {
         e.preventDefault();
         undoLast();
@@ -245,7 +258,57 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tick re-runs it on a timer
   }, [cards, logs, settings, names, tick]);
 
+  // ---- notes ----
+  const { notesScroll, notesAnswers, notesFinger, notesQuizzes } = settings;
+  const notesOptions = useMemo<Options>(
+    () => ({ scroll: notesScroll, display: notesAnswers, finger: notesFinger, askToSave: notesQuizzes === "ask" }),
+    [notesScroll, notesAnswers, notesFinger, notesQuizzes],
+  );
+  const notesReview = useMemo(() => {
+    if (notesQuizzes === "separate") return ladder.due().length;
+    const c = counts.get(FROM_NOTES);
+    return c ? c.n + c.l + c.r : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ladderTick and tick re-read the notes' own review
+  }, [notesQuizzes, counts, ladderTick, tick]);
+
   if (!cards) return <div className="boot"><Logo size={28} /></div>;
+
+  /** A notes quiz as a review card, rated by how it went. Then Claude makes it a template in the background (new numbers each time). */
+  const addQuizCard = async (q: ladder.Quiz, mark: ladder.Mark, hinted: boolean) => {
+    const c = quizCard(q), g = gradeFor(mark, hinted), at = Date.now();
+    const r = await rate(c, g, settings).catch(() => null);
+    if (!r) return "Could not schedule the card.";
+    change("Quiz card", [r.card], [], { cardId: c.id, rating: g, at, wasNew: true, state: 0 });
+    if (!isDemo()) {
+      asTemplate(q, settings)
+        .then((t) => { const now = cardsRef.current?.find((x) => x.id === c.id); if (t && now) change("Quiz card numbers", [{ ...now, template: t.template }]); })
+        .catch(() => { /* keeps the fixed numbers */ });
+    }
+    return `Saved to ${FROM_NOTES}, back ${ladder.when(new Date(r.card.srs.due).getTime())}.`;
+  };
+  const blob64 = (b: Blob) => new Promise<string>((res) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(",")[1]); f.readAsDataURL(b); });
+  const notesDeps: Deps = {
+    ask: async (kind, system, prompt, image) => (isDemo() ? demo(kind, system) : claude(system, prompt, image && (await blob64(image)), settings)),
+    toast: setToast,
+    quizMade: (q) => { if (notesQuizzes === "separate") { ladder.touch(q.topic, q.principle); setLadderTick((t) => t + 1); } },
+    quizDone: (q, mark, hinted) => {
+      if (notesQuizzes === "ask") return "";
+      if (notesQuizzes === "auto") return addQuizCard(q, mark, hinted);
+      const t = ladder.record(q.topic, q.principle, mark, hinted);
+      setLadderTick((n) => n + 1);
+      return `Back ${ladder.when(t.due)}.` + (mark === "correct" && hinted ? " Hints used, so sooner." : "");
+    },
+    saveCard: addQuizCard,
+    review: () => {
+      if (notesQuizzes !== "separate") return setView({ page: "study", deck: FROM_NOTES });
+      const due = ladder.due()[0];
+      if (due) engine.current?.quizTopic(due.topic, due.principle);
+    },
+    setOption: (o) => setSettings((s) => ({
+      ...s, ...(o.scroll && { notesScroll: o.scroll }), ...(o.display && { notesAnswers: o.display }), ...(o.finger !== undefined && { notesFinger: o.finger }),
+    })),
+    openSettings: () => setView({ page: "settings" }),
+  };
 
   const total = counts.get("")!;
   const newLectures = lect.files.filter((f) => !lect.processed.has(f.key)).length;
@@ -266,15 +329,16 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="app">
+    <div className={`app${view.page === "notes" ? " notes-mode" : ""}`}>
       <aside className="side">
-        <div className="brand"><Logo size={20} /><span>Recall</span></div>
+        <div className="brand"><Logo size={20} /><span>Margin</span></div>
         <nav className="nav">
           {NAV.map((t) => (
             <button key={t.page} aria-label={t.label} title={t.label} aria-current={navPage === t.page ? "page" : undefined} className={`nav-item ${navPage === t.page ? "active" : ""}`} onClick={() => go({ page: t.page })}>
               <t.icon size={18} />
               <span className="nav-label">{t.label}</span>
               {t.page === "decks" && total.n + total.l + total.r > 0 && <span className="badge">{total.n + total.l + total.r}</span>}
+              {t.page === "notes" && notesQuizzes === "separate" && notesReview > 0 && <span className="badge">{notesReview}</span>}
               {t.page === "create" && newLectures > 0 && lect.access === "granted" && <span className="badge dot" />}
             </button>
           ))}
@@ -289,9 +353,11 @@ export default function App() {
         </div>
       </aside>
 
-      <main className="main">
+      <main className={`main${view.page === "notes" ? " notes-on" : ""}`}>
+        {/* Always mounted, so pages, undo and an open answer survive a trip to the decks. */}
+        <Notes visible={view.page === "notes"} options={notesOptions} deps={notesDeps} review={notesReview} engineRef={engine} />
         {/* Pages swap at once (no exit animation to wait for); .page fades in for 120 ms. */}
-        <div key={view.page === "deck" ? `deck:${view.deck}` : view.page} className="page">
+        {view.page !== "notes" && <div key={view.page === "deck" ? `deck:${view.deck}` : view.page} className="page">
             {view.page === "decks" && (
               <DeckList
                 cards={cards} logs={logs} settings={settings} names={names} counts={counts} collapsed={collapsed} toggle={toggle}
@@ -357,7 +423,7 @@ export default function App() {
                 }}
               />
             )}
-        </div>
+        </div>}
       </main>
 
       <AnimatePresence>
