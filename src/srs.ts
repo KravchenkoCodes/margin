@@ -1,10 +1,11 @@
-// FSRS scheduling (ts-fsrs, FSRS-6) + Anki-style daily queue, limits, leeches, bury and set-due.
-import { createEmptyCard, fsrs, generatorParameters, Rating, State, type FSRS, type Grade, type Steps } from "ts-fsrs";
+// FSRS-6 scheduling (Rust, src-tauri/src/srs.rs) + Anki-style daily queue, limits, leeches, bury and set-due.
+import { invoke } from "@tauri-apps/api/core";
 import { addTag } from "./cards";
-import type { CardData, DeckOptions, ReviewLog, Settings } from "./types";
+import type { CardData, DeckOptions, ReviewLog, Settings, SrsCard } from "./types";
 
-export { Rating, State };
-export type { Grade };
+export const Rating = { Again: 1, Hard: 2, Good: 3, Easy: 4 } as const;
+export type Grade = 1 | 2 | 3 | 4;
+export const State = { New: 0, Learning: 1, Review: 2, Relearning: 3 } as const;
 
 const DAY = 86400000;
 
@@ -34,35 +35,43 @@ export function nextDayStart(now: Date, hour: number) {
 }
 
 // ---------- scheduler ----------
-type SchedOpts = Pick<Settings, "retention" | "learningSteps" | "relearningSteps" | "maxInterval" | "fuzz" | "fsrsParams">;
+/** The card as the Rust scheduler takes it: dates as ms. */
+export type WireCard = Omit<SrsCard, "due" | "last_review"> & { due: number; last_review: number | null };
+export type WireOpts = { retention: number; learningSteps: number[]; relearningSteps: number[]; maxInterval: number; fuzz: boolean; params: number[] | null };
 
-export const parseSteps = (s: string) => s.trim().split(/[\s,]+/).filter((x) => /^\d+(\.\d+)?[mhd]$/.test(x)) as Steps;
+/** Calls into Rust. Unit tests swap in a stand-in (they run without the desktop shell). */
+export const native = {
+  repeat: (card: WireCard, now: number, opts: WireOpts) => invoke<WireCard[]>("srs_repeat", { card, now, opts }),
+  optimize: (logs: { cardId: string; rating: number; day: number; wasNew: boolean }[], relearning: number) =>
+    invoke<number[]>("srs_optimize", { logs, relearning }),
+};
+
+export const parseSteps = (s: string) => s.trim().split(/[\s,]+/).filter((x) => /^\d+(\.\d+)?[mhd]$/.test(x));
+const minutes = (s: string) => parseSteps(s).map((x) => parseFloat(x) * ({ m: 1, h: 60, d: 1440 } as Record<string, number>)[x.slice(-1)]);
 export function parseParams(s: string): number[] | undefined {
   const w = s.split(/[\s,]+/).filter(Boolean).map(Number);
   return w.length === 21 && w.every(Number.isFinite) ? w : undefined;
 }
 
-const cache = new Map<string, FSRS>();
-export function scheduler(o: SchedOpts, retention = o.retention): FSRS {
-  const key = JSON.stringify([retention, o.learningSteps, o.relearningSteps, o.maxInterval, o.fuzz, o.fsrsParams]);
-  let f = cache.get(key);
-  if (!f) {
-    const w = parseParams(o.fsrsParams);
-    f = fsrs(generatorParameters({
-      request_retention: retention, enable_fuzz: o.fuzz, maximum_interval: Math.max(1, o.maxInterval),
-      learning_steps: parseSteps(o.learningSteps), relearning_steps: parseSteps(o.relearningSteps), ...(w && { w }),
-    }));
-    cache.set(key, f);
-  }
-  return f;
-}
-const schedFor = (c: CardData, s: Settings) => scheduler(s, optsFor(s, c.deck).retention);
+export const schedOpts = (c: CardData, s: Settings): WireOpts => ({
+  retention: optsFor(s, c.deck).retention, learningSteps: minutes(s.learningSteps), relearningSteps: minutes(s.relearningSteps),
+  maxInterval: Math.max(1, s.maxInterval), fuzz: s.fuzz, params: parseParams(s.fsrsParams) ?? null,
+});
 
-export const newSrs = () => createEmptyCard(new Date());
+/** The card after Again, Hard, Good and Easy (index 0-3). Stored dates may be strings (JSON backups). */
+async function repeat(c: CardData, s: Settings, now: Date): Promise<SrsCard[]> {
+  const { due, last_review, stability, difficulty, scheduled_days, reps, lapses, learning_steps, state } = c.srs;
+  const card: WireCard = { due: +new Date(due), last_review: last_review ? +new Date(last_review) : null,
+    stability, difficulty, scheduled_days, reps, lapses, learning_steps: learning_steps ?? 0, state };
+  const out = await native.repeat(card, +now, schedOpts(c, s));
+  return out.map((x) => ({ ...x, due: new Date(x.due), last_review: x.last_review == null ? undefined : new Date(x.last_review) }));
+}
+
+export const newSrs = (): SrsCard => ({ due: new Date(), stability: 0, difficulty: 0, scheduled_days: 0, reps: 0, lapses: 0, learning_steps: 0, state: State.New });
 
 /** Rate a card. A lapse that reaches the leech threshold (then every half threshold) tags it "leech" and maybe suspends it. */
-export function rate(card: CardData, grade: Grade, s: Settings, now = new Date()): { card: CardData; leech: boolean } {
-  let next: CardData = { ...card, srs: schedFor(card, s).next(card.srs, now, grade).card, buriedUntil: undefined };
+export async function rate(card: CardData, grade: Grade, s: Settings, now = new Date()): Promise<{ card: CardData; leech: boolean }> {
+  let next: CardData = { ...card, srs: (await repeat(card, s, now))[grade - 1], buriedUntil: undefined };
   const th = s.leechThreshold, lapses = next.srs.lapses;
   const leech = grade === Rating.Again && card.srs.state === State.Review && th > 0 && lapses >= th
     && (lapses - th) % Math.max(1, Math.ceil(th / 2)) === 0;
@@ -71,13 +80,29 @@ export function rate(card: CardData, grade: Grade, s: Settings, now = new Date()
 }
 
 /** Due date for each grade, for the labels under the buttons. */
-export function preview(card: CardData, s: Settings, now = new Date()): Record<Grade, Date> {
-  const r = schedFor(card, s).repeat(card.srs, now);
-  return { 1: r[1].card.due, 2: r[2].card.due, 3: r[3].card.due, 4: r[4].card.due } as Record<Grade, Date>;
+export async function preview(card: CardData, s: Settings, now = new Date()): Promise<Record<Grade, Date>> {
+  const r = await repeat(card, s, now);
+  return { 1: r[0].due, 2: r[1].due, 3: r[2].due, 4: r[3].due };
 }
 
-export const retrievability = (c: CardData, s: Settings, now = new Date()) =>
-  c.srs.state === State.New ? 0 : schedFor(c, s).retrievability(c.srs, now);
+/** FSRS-6 forgetting curve, by whole days since the last review like the scheduler. Kept in TS so the queue stays sync. */
+export function retrievability(c: CardData, s: Settings, now = new Date()) {
+  const { state, last_review, stability } = c.srs;
+  if (state === State.New || !last_review || !(stability > 0)) return 0;
+  const decay = Math.min(0.8, Math.max(0.1, parseParams(s.fsrsParams)?.[20] ?? 0.1542));
+  const t = Math.max(0, Math.floor(+now / DAY) - Math.floor(+new Date(last_review) / DAY));
+  return (1 + (0.9 ** (-1 / decay) - 1) * t / stability) ** -decay;
+}
+
+/** FSRS parameters fitted to your review history (Anki's "Optimize"), as text for the settings box. */
+export async function optimize(logs: ReviewLog[], s: Settings): Promise<string> {
+  // Whole study days, counted from the "next day starts at" hour; rounding absorbs daylight-saving shifts.
+  const ref = dayStart(new Date(0), s.dayStartHour);
+  const data = [...logs].sort((a, b) => a.at - b.at).filter((l) => l.rating >= 1 && l.rating <= 4)
+    .map((l) => ({ cardId: l.cardId, rating: l.rating, day: Math.round((dayStart(new Date(l.at), s.dayStartHour) - ref) / DAY), wasNew: l.wasNew }));
+  const w = await native.optimize(data, parseSteps(s.relearningSteps).length);
+  return w.map((x) => +x.toFixed(4)).join(", ");
+}
 
 export const forget = (c: CardData): CardData => ({ ...c, srs: newSrs(), buriedUntil: undefined });
 export const bury = (c: CardData, s: Settings, now = new Date()): CardData => ({ ...c, buriedUntil: nextDayStart(now, s.dayStartHour) });

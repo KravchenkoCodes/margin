@@ -150,10 +150,13 @@ export default function App() {
     return fresh.length;
   };
 
-  const onRate = useCallback((c: CardData, g: Grade, ms: number) => {
-    const r = rate(c, g, settings);
-    change("Rating", [r.card], [], { cardId: c.id, rating: g, at: Date.now(), wasNew: c.srs.state === 0, state: c.srs.state, ms });
+  const onRate = useCallback(async (c: CardData, g: Grade, ms: number) => {
+    const at = Date.now();
+    const r = await rate(c, g, settings).catch((e) => { setToast(`Could not schedule this card: ${e}`); return null; });
+    if (!r) return false;
+    change("Rating", [r.card], [], { cardId: c.id, rating: g, at, wasNew: c.srs.state === 0, state: c.srs.state, ms });
     if (r.leech) setToast(settings.leechAction === "suspend" ? "Leech: this card keeps lapsing, so it was suspended" : "Leech: this card keeps lapsing (tagged \"leech\")");
+    return true;
   }, [settings, change]);
 
   // ---- lecture folder ----

@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { generate, generateViaPlan } from "./ai";
 import { ask, askPrompt, cardContext, cardSource, toRect } from "./ask";
@@ -7,7 +6,6 @@ import { startMock } from "../scripts/mock-claude.mjs";
 // @ts-expect-error plain JS helper script
 import { SAMPLE_DECK } from "../scripts/mock-claude.mjs";
 
-const { claudeArgs } = createRequire(import.meta.url)("../electron/claude-args.cjs");
 const inst = { question: "Find $V$.", answer: "SECRET-ANSWER", solution: "SECRET-STEP" };
 
 const bridge = (reply: unknown) => {
@@ -74,14 +72,5 @@ describe("flashcards from a selection", () => {
     await generateViaPlan(src, { model: "claude-sonnet-5-5", extra: "" }, b);
     expect(calls[0].imageBase64).toBe("aW1n");
     for (const s of ["selection.png", "CTX", "because"]) expect(calls[0].prompt).toContain(s);
-  });
-});
-
-describe("Claude Code flags", () => {
-  it("never pre-approves Read, which would allow reading any file on the PC", () => {
-    const args: string[] = claudeArgs({ model: "claude-opus-5-5" }, "system.txt");
-    expect(args).not.toContain("--allowedTools");
-    expect(args.slice(args.indexOf("--tools"), args.indexOf("--tools") + 2)).toEqual(["--tools", "Read"]);
-    expect(args).toContain("--fallback-model");
   });
 });

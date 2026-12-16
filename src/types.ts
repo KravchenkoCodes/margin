@@ -1,4 +1,3 @@
-import type { Card as FsrsCard } from "ts-fsrs";
 
 /** One way of asking about the concept. All variants share the same random variables. */
 export interface Variant {
@@ -23,13 +22,19 @@ export interface CodeTask {
   tests: { input: string; output: string }[];
 }
 
+/** FSRS memory state and schedule (same fields ts-fsrs used, so old data still loads). */
+export type SrsCard = {
+  due: Date; stability: number; difficulty: number; scheduled_days: number; reps: number; lapses: number;
+  learning_steps: number; state: number; last_review?: Date;
+};
+
 export interface CardData {
   id: string;
   deck: string;
   topic: string;
   title: string;
   template: Template;
-  srs: FsrsCard;
+  srs: SrsCard;
   created: number;
   suspended?: boolean;
   source?: string;

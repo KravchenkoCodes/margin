@@ -1,4 +1,5 @@
 // Lecture -> card templates with Claude.
+import { invoke } from "@tauri-apps/api/core";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -120,7 +121,7 @@ export async function generate(
   return checkDeck(msg.parsed_output);
 }
 
-/** Bridge to the Electron main process (electron/preload.cjs). Only unit tests run without it. */
+/** Bridge to the Rust side (src-tauri/src/lib.rs). Only unit tests run without it. */
 export type Desktop = {
   claudeStatus(): Promise<{ ok: boolean; version?: string; error?: string }>;
   generate(r: { system: string; schema: string; prompt: string; model: string; pdfBase64?: string; imageBase64?: string }): Promise<Reply>;
@@ -129,7 +130,30 @@ export type Desktop = {
   readApkg(bytes: ArrayBuffer): Promise<Reply>;
 };
 type Reply = { ok: true; data: unknown } | { ok: false; error: string };
-export const desktop = (globalThis as unknown as { desktop: Desktop }).desktop;
+export const desktop: Desktop = {
+  claudeStatus: () => invoke("claude_status"),
+  generate: (req) => invoke("claude_generate", { req }),
+  ask: (req) => invoke("claude_ask", { req }),
+  readApkg: (bytes) => invoke("read_apkg", bytes), // raw body: no JSON copy of a large file
+  capture: async (box) => crop(await invoke<string>("capture"), box),
+};
+
+/** Cuts the boxed part (CSS pixels) out of a whole-window PNG (device pixels), at most 1600 px wide, as base64 PNG. */
+async function crop(png: string, box: { x: number; y: number; width: number; height: number }) {
+  const img = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
+  const k = img.width / innerWidth;
+  const [x, y, w, h] = [box.x, box.y, box.width, box.height].map((n) => Math.round(n * k));
+  const scale = Math.min(1, 1600 / w);
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+  canvas.getContext("2d")!.drawImage(img, x, y, w, h, 0, 0, canvas.width, canvas.height);
+  const url = await new Promise<string>((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result as string);
+    r.onerror = () => fail(r.error);
+    canvas.convertToBlob({ type: "image/png" }).then((b) => r.readAsDataURL(b), fail);
+  });
+  return url.slice(url.indexOf(",") + 1);
+}
 
 /** Runs the local Claude Code CLI, which uses the Claude plan you are logged in with. */
 export async function generateViaPlan(src: Source, opts: { model: Model; extra: string }, bridge: Pick<Desktop, "generate"> = desktop) {

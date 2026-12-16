@@ -1,5 +1,5 @@
 # PROGRESS - Recall
-Last updated: 2026-12-08
+Last updated: 2026-12-11
 
 ## Done
 - Template engine (random values, constraints, variants/"twists", LaTeX output) + tests.
@@ -30,15 +30,18 @@ Last updated: 2026-12-08
 
 - **8 Dec, themes + coding + speed** (branch `claude/fervent-bhabha-8562a0`): card switch is a 90 ms fade (no exit animation), flat Obsidian-style UI (no shadows, flat nav). Full-app themes: 8 presets, make/edit/export your own, import `.json`, Anki card CSS (paste or `.css`) or an `.apkg`'s note styling. Coding deck: 7 LeetCode-style JS problems run against tests in a sandboxed worker (no network, 3 s limit). 81 tests; checked in Electron (themes, editor, Anki CSS paste, run/accept/timeout/sandbox).
 
+- **11 Dec, Tauri + Rust FSRS** (branch `t3/rebuild-in-rust`, merged into `main` 11 Dec): Electron removed. Rust shell (Tauri 2) runs Claude CLI, Anki reading, screen capture, and all scheduling via the `fsrs` crate (matches ts-fsrs on 504 recorded steps). New Settings > FSRS > Optimize (trains params from your history). Installer 4.4 MB (was ~100 MB). Checked: 9 cargo + 78 vitest tests, build; in the app: every page, no console errors, rate/undo, Optimize, coding sandbox, Anki read, real Claude ask (box capture) + generate, release exe.
+
 ## In progress
-- Nothing. Everything is committed and merged into `main`.
+- Nothing. Tauri rebuild committed and merged into `main` (11 Dec).
 
 ## Next steps
+- Moving to the Tauri app: export a backup from the old Electron app (Settings > Data) and import it in the new one (storage location changed).
+- Not yet checked in Tauri: links in cards opening in the browser, the lecture folder picker's native dialog, installing the NSIS installer.
 - Existing users: the Coding deck appears via Settings' restore-starter-decks button.
 - Coding: Python (Pyodide), Claude-made coding cards. Theme import not tried with a real Anki deck's CSS.
 - Import a real Anki deck.
 - Before publishing: see `docs/roadmap.md` section 1 (Claude plan login terms, licence notices, name).
-- Install `release/Recall Setup 0.1.0.exe` from the `cranky-shamir-d8dcca` worktree.
 - After 18 Dec: voice questions (offline Whisper; vet the package), then handwritten notes. Spec: `docs/next-features.md`.
 - Ask Claude is only on the Review screen, not the Cards library.
 - Make cards from a real lecture PDF with Opus.

@@ -28,7 +28,7 @@ Typed notes linked to cards first, then handwriting (`next-features.md`).
 - Store costs: Apple Developer is yearly and builds need a Mac; Google Play is a one-off fee.
 
 ## Legal notes (checked 2026-12-08, not legal advice)
-- FSRS comes from the Open Spaced Repetition project, not Anki. `ts-fsrs` is MIT. No patent found.
+- FSRS comes from the Open Spaced Repetition project, not Anki. The `fsrs` Rust crate is BSD-3-Clause (keep its notice in the licence file); the old `ts-fsrs` was MIT. No patent found.
 - Anki's code is AGPL: never copy it. "Anki" is a trademark: fine to say "imports Anki decks", not in the app name.
 - No AnkiWeb sync: its terms bar third-party clients.
 - Anthropic restricts third-party apps from using Claude subscription logins:

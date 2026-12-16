@@ -44,7 +44,7 @@ function Timer({ since, max }: { since: number; max: number }) {
 
 export function Review({ cards, logs, settings, scope, custom, decks, onRate, onChange, onUndo, onAdd, onBack, setToast }: {
   cards: CardData[]; logs: ReviewLog[]; settings: Settings; scope: string; custom?: Custom; decks: string[];
-  onRate: (c: CardData, g: Grade, ms: number) => void; onChange: Change; onUndo?: () => Undo | undefined;
+  onRate: (c: CardData, g: Grade, ms: number) => Promise<boolean>; onChange: Change; onUndo?: () => Undo | undefined;
   onAdd: (c: CardData[]) => void; onBack: () => void; setToast: (t: string) => void;
 }) {
   const [tick, setTick] = useState(0);
@@ -79,12 +79,21 @@ export function Review({ cards, logs, settings, scope, custom, decks, onRate, on
 
   const t0 = dayStart(new Date(), settings.dayStartHour);
   const doneToday = logs.filter((l) => l.at >= t0).length;
-  const times = card && revealed ? preview(card, settings) : null;
+  const [times, setTimes] = useState<Record<Grade, Date> | null>(null);
+  useEffect(() => {
+    if (!card || !revealed) return setTimes(null);
+    let live = true;
+    preview(card, settings).then((t) => live && setTimes(t), () => {});
+    return () => void (live = false);
+  }, [card, revealed, settings]);
 
   const next = () => { setRevealed(false); setRound((r) => r + 1); };
-  const doRate = (g: Grade) => {
-    if (!card || !revealed) return;
-    onRate(card, g, Math.min(Date.now() - shownAt.current, settings.maxAnswerSecs * 1000));
+  const rating = useRef(false); // the scheduler is async: ignore key repeats until this answer is saved
+  const doRate = async (g: Grade) => {
+    if (!card || !revealed || rating.current) return;
+    rating.current = true;
+    const ok = await onRate(card, g, Math.min(Date.now() - shownAt.current, settings.maxAnswerSecs * 1000)).finally(() => (rating.current = false));
+    if (!ok) return;
     if (custom) setOrder((o) => (g === Rating.Again ? [...o.filter((x) => x !== card.id), card.id] : o.filter((x) => x !== card.id)));
     next();
   };

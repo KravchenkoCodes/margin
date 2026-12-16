@@ -3,7 +3,7 @@ import { desktop } from "../ai";
 import { fromAnki, type AnkiData } from "../anki";
 import { readBackup } from "../cards";
 import { IDownload, IPlus, IUpload } from "../icons";
-import { parseParams, parseSteps } from "../srs";
+import { optimize, parseParams, parseSteps } from "../srs";
 import { DEFAULT_SETTINGS, type CardData, type Model, type ReviewLog, type Settings } from "../types";
 import { Button, NumField, Segmented, Toggle } from "../ui";
 import { ThemeSettings } from "./Themes";
@@ -47,6 +47,29 @@ function TextSetting({ value, onSave, valid, label, wide }: { value: string; onS
     />
   );
 }
+/** Fits the 21 FSRS parameters to your own review history, like Anki's "Optimize". */
+function Optimize({ logs, settings, onDone }: { logs: ReviewLog[]; settings: Settings; onDone: (params: string) => void }) {
+  const [msg, setMsg] = useState<{ text: string; warn?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      onDone(await optimize(logs, settings));
+      setMsg({ text: "Parameters updated from your reviews." });
+    } catch (e) {
+      setMsg({ text: String(e), warn: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Row label="Optimize parameters" note={msg ? <span className={msg.warn ? "warn" : ""}>{msg.text}</span> : "Fits the parameters to your review history. Best after a month or more of reviews."}>
+      <Button variant="ghost" className="small" disabled={busy} onClick={run}>{busy ? "Optimizing…" : "Optimize"}</Button>
+    </Row>
+  );
+}
+
 const stepsOk = (v: string) => !v.trim() || parseSteps(v).length === v.trim().split(/[\s,]+/).length;
 
 export function SettingsView({ settings, setSettings, cards, logs, onImport, onAnki, onAddStarter }: {
@@ -211,8 +234,9 @@ export function SettingsView({ settings, setSettings, cards, logs, onImport, onA
         </Row>
         <label className="field">
           <span>FSRS parameters <small className="muted">21 numbers, e.g. copied from Anki after optimising. Empty uses the defaults.</small></span>
-          <TextSetting wide label="FSRS parameters" value={settings.fsrsParams} valid={(v) => !v.trim() || !!parseParams(v)} onSave={(v) => up({ fsrsParams: v })} />
+          <TextSetting key={settings.fsrsParams} wide label="FSRS parameters" value={settings.fsrsParams} valid={(v) => !v.trim() || !!parseParams(v)} onSave={(v) => up({ fsrsParams: v })} />
         </label>
+        <Optimize logs={logs} settings={settings} onDone={(fsrsParams) => up({ fsrsParams })} />
       </section>
 
       <section className="panel">

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { search } from "./search";
-import { newSrs, rate, Rating } from "./srs";
+import { newSrs, State } from "./srs";
 import { stats } from "./stats";
-import { DEFAULT_SETTINGS, type CardData } from "./types";
+import type { CardData } from "./types";
 
 const mk = (id: string, deck: string, extra: Partial<CardData> = {}): CardData => ({
   id, deck, topic: "Topic " + id, title: "Card " + id, created: 0, srs: newSrs(),
@@ -10,7 +10,9 @@ const mk = (id: string, deck: string, extra: Partial<CardData> = {}): CardData =
   ...extra,
 });
 const now = new Date(2026, 11, 7, 12);
-const reviewed = rate(mk("r", "Physics::Waves"), Rating.Good, DEFAULT_SETTINGS, new Date(2026, 11, 1)).card;
+// Answered Good once on 1 Dec: still learning, next step 10 minutes later (so overdue "now").
+const reviewed = mk("r", "Physics::Waves", { srs: { ...newSrs(), state: State.Learning, reps: 1, learning_steps: 1, stability: 2.3, difficulty: 2.1,
+  due: new Date(+new Date(2026, 11, 1) + 600000), last_review: new Date(2026, 11, 1) } });
 const cards = [
   mk("a", "Maths", { tags: ["calculus::limits", "marked"] }),
   mk("b", "Physics", { flag: 1, suspended: true }),
